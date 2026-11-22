@@ -1,0 +1,96 @@
+# llama-swap in front of Strata: port 8080. Smart (IQ3_S, fast) is preloaded; smart-q5 (UD-Q5_K_XL, max quality) and
+# smart-abliterated (Q5, huihui-ai) load on demand - one model at a time (the P100 and the RAM hold one).
+# Dedicated single-model setup.
+healthCheckTimeout: 600     # IQ3_S reads ~50 GB from a SATA SSD
+startPort: 10001
+sendLoadingState: true      # chat apps show the loading progress in the thinking area during a switch
+unloadTimeout: 60           # give Strata time to release its page-locked memory before the next model starts
+logLevel: info
+
+apiKeys:
+  - "${env.STRATA_KEY}"     # the key in ~/Strata/strata-api-key.txt (passed in by strata.service)
+
+# Strata's chat page polls its server every second (health, status, settings). Those background requests must not
+# switch models, or a forgotten tab (on any device) would keep pulling its model back. Opening (or reloading) a
+# Strata page, or sending a message, still switches. The first pattern is llama-swap's default (static files).
+upstream:
+  ignorePaths:
+    - '.*\.(js|json|css|png|gif|jpg|jpeg|ico|txt|svg|woff2)$'
+    - '^/health$'
+    - '^/v1/status$'
+    - '^/(config|settings|mcp|stats|metrics)$'
+    - '^/v1/models$'
+
+models:
+  smart:
+    name: "Smart: Qwen3.8-Flash-Next IQ3_S (ISTA-DASLab GSQ-RCO)"
+    description: "Best quality (3.5-bit IQ3_S, matches the full model; 256K context, reads pictures). Uses ~85 GB of RAM."
+    # stock engine (revert): cmd: /home/test/.local/bin/strata-launch strata-iq3_s.json ${PORT}
+    # before 2026-11-06: cmd: /home/test/.local/bin/strata-launch /home/test/Strata-q36/smart-iq3s-p100.json ${PORT}
+    # before 2026-11-14 (--kv-grow: the K/V grew in VRAM and ran out near 115K tokens): cmd: /home/test/.local/bin/strata-launch-0211 /mnt/models/strata/run/smart-iq3s-0211.json ${PORT}
+    # now --kv-resident 32768: the K/V is in RAM, tested to 222K tokens on 2026-11-14 (~/strata-ctx-test/summary.txt)
+    cmd: /home/test/.local/bin/strata-launch-0211 /mnt/models/strata/run/smart-iq3s-0211-kvres.json ${PORT}
+    env:
+      - "STRATA_ALLOWED_HOSTS=test.local,test"
+      - "STRATA_ADAPT_OVERLAP=1"
+      - "STRATA_ADAPT_OVERLAP_RESIDENT=1"
+      - "STRATA_EXCHANGE_ROTATE=1"
+      - "STRATA_DENSE_F32=1"
+      - "STRATA_PATTN_SM60=1"
+    aliases:
+      - "q3"
+      - "iq3"
+    ttl: 0
+  smart-q5:
+    name: "Smart Q5: Qwen3.8-Flash-Next UD-Q5_K_XL (Unsloth, max quality)"
+    description: "Unsloth UD-Q5_K_XL, set for fidelity: fp16 K/V, no expert skipping, exact kernels, Q8_0 n-gram table read from the NVMe. 256K context, reads pictures. ~30 tok/s (25.6 slowest case, 29 at 128K, bench 2026-11-20). Uses ~112 GB of RAM."
+    # settings live in the run config (kernels, K/V, expert skip, prefill share, conversation cache 4 GiB): /mnt/models/strata/run/q5/smart-q5.json
+    cmd: /home/test/.local/bin/strata-launch-0211 /mnt/models/strata/run/q5/smart-q5.json ${PORT}
+    env:
+      - "STRATA_ALLOWED_HOSTS=test.local,test"
+      - "STRATA_LAUNCH_MIN_AVAIL_GB=100"   # wait until the previous model has released its RAM (Q5 needs ~105 GiB)
+      - "STRATA_ADAPT_OVERLAP=1"           # same tokens; a no-op on the P100's switch set, kept like Smart
+      - "STRATA_ADAPT_OVERLAP_RESIDENT=1"
+      - "STRATA_EXCHANGE_ROTATE=1"         # removes a host memcpy when experts swap with the GPU cache; same bits
+      - "STRATA_DENSE_F32=1"               # prompt-path dense GEMMs in FP32 (more precise than FP16)
+      # not STRATA_PATTN_SM60: it is the int8-K/V prompt attention kernel, and Q5 keeps its K/V in fp16
+    aliases:
+      - "q5"
+      - "smart-max"
+    ttl: 0
+  smart-abliterated:
+    name: "Smart Abliterated Q5: Qwen3.8-Flash-Next UD-Q5_K_XL (huihui-ai v2)"
+    description: "huihui-ai's abliterated (uncensored) v2 of the same Unsloth UD-Q5_K_XL, with exactly the Smart Q5 settings: fp16 K/V, no expert skipping, exact kernels. 256K context, reads pictures. Uses ~112 GB of RAM."
+    # same run config as smart-q5 with only the model/pack paths changed (made by ~/install-abliterated-q5.sh): /mnt/models/strata/run/q5/smart-q5-abl.json
+    # before 2026-11-20 (DavidAU IQ3_S, deleted): cmd: /home/test/.local/bin/strata-launch-0211 /home/test/models-sata/Qwen3.8-Flash-Next-DavidAU-Abliterated-IQ3_S/strata-abliterated-iq3s.json ${PORT}
+    cmd: /home/test/.local/bin/strata-launch-0211 /mnt/models/strata/run/q5/smart-q5-abl.json ${PORT}
+    env:
+      - "STRATA_ALLOWED_HOSTS=test.local,test"
+      - "STRATA_LAUNCH_MIN_AVAIL_GB=100"   # wait until the previous model has released its RAM (Q5 needs ~105 GiB)
+      - "STRATA_ADAPT_OVERLAP=1"
+      - "STRATA_ADAPT_OVERLAP_RESIDENT=1"
+      - "STRATA_EXCHANGE_ROTATE=1"
+      - "STRATA_DENSE_F32=1"
+      # not STRATA_PATTN_SM60 (int8-K/V prompt kernel), same as smart-q5
+    aliases:
+      - "abl"
+      - "q5-abl"
+    ttl: 0
+
+  inkling:
+    name: "Inkling-2-Mini Q8: Unsloth UD-Q8_K_XL (P100 build, PolyStrata)"
+    description: "Thinking Machines Lab's Inkling-2-Mini (looped MoE, 128 experts), Unsloth UD-Q8_K_XL with its attention and output head stored as Q8_0 for the P100. PolyStrata engine with P100 kernels. 32K context, text only, thinks before answering. ~50-52 tok/s decode, ~360 tok/s prompt (bench 2026-11-22). Uses ~17 GB of RAM."
+    # model: /mnt/models/inkling2/Inkling-2-Mini-UD-Q8_K_XL-p100attn.gguf (made from the original UD-Q8_K_XL by ~/Inkling2-P100/tools/requant_p100.py attn)
+    # engine, run config, notes: ~/Inkling2-P100 (bin/strata-poly, run/inkling-q8.json, REPORT.md); added 2026-11-22
+    cmd: /home/test/Inkling2-P100/bin/inkling-launch /home/test/Inkling2-P100/run/inkling-q8.json ${PORT}
+    env:
+      - "STRATA_ALLOWED_HOSTS=test.local,test"
+    aliases:
+      - "inkling2"
+      - "inkling-q8"
+    ttl: 0
+
+hooks:
+  on_startup:
+    preload:
+      - "smart"   # the model loaded when the server starts (was "smart-abliterated" from 2026-11-08 to 2026-11-14)

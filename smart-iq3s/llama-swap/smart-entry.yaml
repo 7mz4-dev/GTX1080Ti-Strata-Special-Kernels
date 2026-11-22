@@ -1,0 +1,16 @@
+models:
+  smart:
+    name: 'Smart: Qwen3.8-Flash-Next IQ3_S (ISTA-DASLab GSQ-RCO)'
+    description: Best quality (3.5-bit IQ3_S, matches the full model; 256K context, reads pictures). Uses ~85 GB of RAM.
+    cmd: /home/test/.local/bin/strata-launch-0211 /mnt/models/strata/run/smart-iq3s-0211-kvres.json ${PORT}
+    env:
+    - STRATA_ALLOWED_HOSTS=test.local,test
+    - STRATA_ADAPT_OVERLAP=1
+    - STRATA_ADAPT_OVERLAP_RESIDENT=1
+    - STRATA_EXCHANGE_ROTATE=1
+    - STRATA_DENSE_F32=1
+    - STRATA_PATTN_SM60=1
+    aliases:
+    - q3
+    - iq3
+    ttl: 0

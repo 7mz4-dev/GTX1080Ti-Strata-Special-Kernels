@@ -1,0 +1,6 @@
+AGENTS.md
+app
+AUTHORS
+benches
+build
+(not a git checkout)

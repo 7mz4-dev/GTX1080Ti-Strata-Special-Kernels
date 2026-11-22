@@ -1,0 +1,3580 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2d9e7b0..05efce4 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2134,7 +2134,7 @@ if(STRATA_NATIVE_EXPERTS AND (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT S
+     target_compile_definitions(strata_poly_mmq PUBLIC STRATA_POLY_GDN_MMA=1)
+     target_link_libraries(strata_poly_mmq PUBLIC strata_gdn_mma)
+ 
+-    add_executable(poly_gdn_mma_test src/poly/gdn_mma_test.cu src/poly/kernels.cu)
++    add_executable(poly_gdn_mma_test src/poly/gdn_mma_test.cu src/poly/kernels.cu src/poly/kernels_p100.cu)
+     target_include_directories(poly_gdn_mma_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+     target_link_libraries(poly_gdn_mma_test PRIVATE strata_poly_mmq ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target})
+     add_test(NAME poly_gdn_mma_test COMMAND poly_gdn_mma_test)
+@@ -2143,7 +2143,7 @@ if(STRATA_NATIVE_EXPERTS AND (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT S
+     add_executable(poly_gdn_mma_state_test src/poly/gdn_mma_state_test.cpp src/poly/engine.cpp src/poly/glm5next.cpp
+                    src/poly/qwen35.cpp src/poly/gemma4.cpp src/poly/deepseek4.cpp src/poly/lfm2moe.cpp
+                    src/poly/flint.cpp src/poly/kolibri1.cpp src/poly/inkling2.cpp src/poly/cpu_experts.cpp
+-                   src/poly/kernels.cu src/poly/kernels_dsv4.cu src/poly/kernels_inkling2.cu
++                   src/poly/kernels.cu src/poly/kernels_p100.cu src/poly/kernels_dsv4.cu src/poly/kernels_inkling2.cu
+                    src/core/conversation_memory.cpp)
+     target_include_directories(poly_gdn_mma_state_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${_strata_gpu_include_directories})
+     target_link_libraries(poly_gdn_mma_state_test PRIVATE strata_poly_mmq strata_kernels strata_spec ggml-cpu ggml-base
+@@ -2152,7 +2152,7 @@ if(STRATA_NATIVE_EXPERTS AND (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT S
+ 
+   add_executable(strata-poly src/poly/main.cpp src/poly/engine.cpp src/poly/glm5next.cpp src/poly/qwen35.cpp
+                             src/poly/gemma4.cpp src/poly/deepseek4.cpp src/poly/lfm2moe.cpp src/poly/flint.cpp
+-                            src/poly/kolibri1.cpp src/poly/inkling2.cpp src/poly/cpu_experts.cpp src/poly/kernels.cu
++                            src/poly/kolibri1.cpp src/poly/inkling2.cpp src/poly/cpu_experts.cpp src/poly/kernels.cu src/poly/kernels_p100.cu
+                             src/poly/kernels_dsv4.cu src/poly/kernels_inkling2.cu src/poly/spill.cpp
+                             src/core/conversation_memory.cpp src/core/conversation_file.cpp)
+   target_include_directories(strata-poly PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${_strata_gpu_include_directories})
+@@ -2168,7 +2168,7 @@ if(STRATA_NATIVE_EXPERTS AND (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT S
+                                            ${_strata_poly_driver}
+                                            Threads::Threads)
+   # needs the model file, so it is run by hand: poly_expert_parity MODEL.gguf
+-  add_executable(poly_expert_parity src/poly/expert_parity.cpp src/poly/cpu_experts.cpp src/poly/kernels.cu)
++  add_executable(poly_expert_parity src/poly/expert_parity.cpp src/poly/cpu_experts.cpp src/poly/kernels.cu src/poly/kernels_p100.cu)
+   target_include_directories(poly_expert_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                                        ${_strata_gpu_include_directories})
+   target_link_libraries(poly_expert_parity PRIVATE strata_poly_mmq strata_kernels ggml-cpu ggml-base
+@@ -2179,7 +2179,7 @@ if(STRATA_NATIVE_EXPERTS AND (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT S
+   add_executable(poly_draft_race_test src/poly/draft_race_test.cpp src/poly/engine.cpp src/poly/glm5next.cpp
+                                       src/poly/qwen35.cpp src/poly/gemma4.cpp src/poly/deepseek4.cpp
+                                       src/poly/lfm2moe.cpp src/poly/flint.cpp src/poly/kolibri1.cpp
+-                                      src/poly/inkling2.cpp src/poly/cpu_experts.cpp src/poly/kernels.cu
++                                      src/poly/inkling2.cpp src/poly/cpu_experts.cpp src/poly/kernels.cu src/poly/kernels_p100.cu
+                                       src/poly/kernels_dsv4.cu src/poly/kernels_inkling2.cu
+                                       src/core/conversation_memory.cpp)
+   target_include_directories(poly_draft_race_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+@@ -2188,27 +2188,27 @@ if(STRATA_NATIVE_EXPERTS AND (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT S
+                                                     ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target}
+                                                     ${_strata_poly_driver} Threads::Threads)
+   # a prompt batch's routing on the card against the hosts' routing; needs a card, so it is run by hand
+-  add_executable(poly_route_test src/poly/route_test.cu src/poly/kernels.cu)
++  add_executable(poly_route_test src/poly/route_test.cu src/poly/kernels.cu src/poly/kernels_p100.cu)
+   target_include_directories(poly_route_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                                     ${_strata_gpu_include_directories})
+   target_link_libraries(poly_route_test PRIVATE ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target})
+   # the fused residual sum, RMS norm and Q8_1 quantization against the three launches; needs a card, run by hand
+-  add_executable(poly_norm_q8_test src/poly/norm_q8_test.cu src/poly/kernels.cu)
++  add_executable(poly_norm_q8_test src/poly/norm_q8_test.cu src/poly/kernels.cu src/poly/kernels_p100.cu)
+   target_include_directories(poly_norm_q8_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                                       ${_strata_gpu_include_directories})
+   target_link_libraries(poly_norm_q8_test PRIVATE strata_kernels ${_strata_gpu_blas_target}
+                                                   ${_strata_gpu_runtime_target})
+   # a prompt batch's products with few outputs against the same sums on the host; needs a card, run by hand
+-  add_executable(poly_gemm_small_test src/poly/gemm_small_test.cu src/poly/kernels.cu)
++  add_executable(poly_gemm_small_test src/poly/gemm_small_test.cu src/poly/kernels.cu src/poly/kernels_p100.cu)
+   target_include_directories(poly_gemm_small_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                                          ${_strata_gpu_include_directories})
+   target_link_libraries(poly_gemm_small_test PRIVATE ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target})
+   # attend()'s blocks of rows against its other kernels and itself; needs a card, so it is run by hand
+-  add_executable(poly_attend_test src/poly/attend_test.cu src/poly/kernels.cu)
++  add_executable(poly_attend_test src/poly/attend_test.cu src/poly/kernels.cu src/poly/kernels_p100.cu)
+   target_include_directories(poly_attend_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                                      ${_strata_gpu_include_directories})
+   target_link_libraries(poly_attend_test PRIVATE ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target})
+-  add_executable(poly_hip_value_split_test src/poly/hip_value_split_test.cu src/poly/kernels.cu)
++  add_executable(poly_hip_value_split_test src/poly/hip_value_split_test.cu src/poly/kernels.cu src/poly/kernels_p100.cu)
+   target_include_directories(poly_hip_value_split_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                             ${_strata_gpu_include_directories})
+   target_link_libraries(poly_hip_value_split_test PRIVATE ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target})
+@@ -2216,20 +2216,20 @@ if(STRATA_NATIVE_EXPERTS AND (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT S
+   set_tests_properties(poly_hip_value_split_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 240)
+   # STRATA_HIP_SPLIT_ATTEND (heads of 256 over a q8_0 cache): against an FP64 reference and the old kernels, the position on the card, the
+   # fallback and a graph replay; needs a card with 32-lane waves (77 = skipped)
+-  add_executable(poly_hip_split_attend_test src/poly/hip_split_attend_test.cu src/poly/kernels.cu)
++  add_executable(poly_hip_split_attend_test src/poly/hip_split_attend_test.cu src/poly/kernels.cu src/poly/kernels_p100.cu)
+   target_include_directories(poly_hip_split_attend_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                             ${_strata_gpu_include_directories})
+   target_link_libraries(poly_hip_split_attend_test PRIVATE ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target})
+   add_test(NAME poly_hip_split_attend_test COMMAND poly_hip_split_attend_test)
+   set_tests_properties(poly_hip_split_attend_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+   # attend_batch() against attend() with Flint's heads, sinks and window ring; needs a card
+-  add_executable(poly_sink_attend_test src/poly/sink_attend_test.cu src/poly/kernels.cu)
++  add_executable(poly_sink_attend_test src/poly/sink_attend_test.cu src/poly/kernels.cu src/poly/kernels_p100.cu)
+   target_include_directories(poly_sink_attend_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                                           ${_strata_gpu_include_directories})
+   target_link_libraries(poly_sink_attend_test PRIVATE ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target})
+   # STRATA_HIP_PREFILL_FP32 (attend_batch() on FP32 inputs over a q8_0 cache): against an FP64 reference and the default path, and the
+   # fallbacks; needs a card (77 = skipped)
+-  add_executable(poly_hip_prefill_fp32_test src/poly/hip_prefill_fp32_test.cu src/poly/kernels.cu)
++  add_executable(poly_hip_prefill_fp32_test src/poly/hip_prefill_fp32_test.cu src/poly/kernels.cu src/poly/kernels_p100.cu)
+   target_include_directories(poly_hip_prefill_fp32_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                             ${_strata_gpu_include_directories})
+   target_link_libraries(poly_hip_prefill_fp32_test PRIVATE ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target})
+@@ -2237,7 +2237,7 @@ if(STRATA_NATIVE_EXPERTS AND (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT S
+   set_tests_properties(poly_hip_prefill_fp32_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+   # fattn_q8() and fattn_f16() (llama.cpp's flash-attention kernel) against attend_batch(), and with `dec` fdec_q8()
+   # against attend(); needs a card, run by hand
+-  add_executable(poly_fattn_test src/poly/fattn_test.cu src/poly/kernels.cu)
++  add_executable(poly_fattn_test src/poly/fattn_test.cu src/poly/kernels.cu src/poly/kernels_p100.cu)
+   target_include_directories(poly_fattn_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src/poly
+                                                     ${_strata_gpu_include_directories})
+   target_link_libraries(poly_fattn_test PRIVATE strata_poly_mmq ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target})
+@@ -2250,7 +2250,7 @@ if(STRATA_NATIVE_EXPERTS AND (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT S
+   add_test(NAME poly_mmq_tiles_test COMMAND poly_mmq_tiles_test)
+   set_tests_properties(poly_mmq_tiles_test PROPERTIES SKIP_RETURN_CODE 77)
+   # LFM2's short convolution against the same arithmetic on the host; needs a card, so it is run by hand
+-  add_executable(poly_shortconv_test src/poly/shortconv_test.cu src/poly/kernels.cu)
++  add_executable(poly_shortconv_test src/poly/shortconv_test.cu src/poly/kernels.cu src/poly/kernels_p100.cu)
+   target_include_directories(poly_shortconv_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                                         ${_strata_gpu_include_directories})
+   target_link_libraries(poly_shortconv_test PRIVATE ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target})
+@@ -2260,12 +2260,41 @@ if(STRATA_NATIVE_EXPERTS AND (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT S
+                                                    ${_strata_gpu_include_directories})
+   target_link_libraries(poly_dsv4_test PRIVATE ${_strata_gpu_runtime_target})
+   # Inkling 2's kernels and CPU SiTU against a float64 reference on the host
+-  add_executable(poly_inkling2_test src/poly/inkling2_test.cu src/poly/kernels_inkling2.cu src/poly/kernels.cu
++  add_executable(poly_inkling2_test src/poly/inkling2_test.cu src/poly/kernels_inkling2.cu src/poly/kernels.cu src/poly/kernels_p100.cu
+                                     src/poly/cpu_experts.cpp)
+   target_include_directories(poly_inkling2_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${_strata_gg}/include
+                                                        ${_strata_gpu_include_directories})
+   target_link_libraries(poly_inkling2_test PRIVATE ggml-cpu ggml-base ${_strata_gpu_blas_target}
+                                                    ${_strata_gpu_runtime_target} Threads::Threads)
++  # Inkling2-P100 port: the P100 GEMVs against a float64 reference and their speed; needs a card, run by hand
++  add_executable(poly_p100_gemv_test src/poly/p100_gemv_test.cu src/poly/kernels_p100.cu)
++  target_include_directories(poly_p100_gemv_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
++  target_link_libraries(poly_p100_gemv_test PRIVATE ${_strata_gpu_runtime_target})
++  # Inkling2-P100 port: the NVFP4 expert products (native_mmvq_slots / _ids / native_mmvq, type 40) against a
++  # float64 reference and their speed; STRATA_NVFP4_SM60=0/1 picks the kernel; needs a card, run by hand
++  add_executable(poly_p100_nvfp4_test src/poly/p100_nvfp4_test.cu)
++  target_include_directories(poly_p100_nvfp4_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
++                                                         ${_strata_gpu_include_directories})
++  target_link_libraries(poly_p100_nvfp4_test PRIVATE strata_kernels ggml-base ${_strata_gpu_runtime_target})
++  # Inkling2-P100 port: the q8_0 decode attention (inkling_attend_q8) against the kernels it replaces; needs a card
++  add_executable(poly_p100_attn_test src/poly/p100_attn_test.cu src/poly/kernels_inkling2.cu src/poly/kernels.cu
++                                     src/poly/kernels_p100.cu)
++  target_include_directories(poly_p100_attn_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${_strata_gg}/include
++                                                        ${_strata_gpu_include_directories})
++  target_link_libraries(poly_p100_attn_test PRIVATE ggml-cpu ggml-base ${_strata_gpu_blas_target}
++                                                    ${_strata_gpu_runtime_target} Threads::Threads)
++  set_target_properties(poly_p100_attn_test PROPERTIES CUDA_STANDARD 17)
++  # Inkling2-P100 port: the small per-token kernels (mix, control_prep), timed in a graph and hashed; needs a card
++  add_executable(poly_p100_small_test src/poly/p100_small_test.cu src/poly/kernels_inkling2.cu src/poly/kernels.cu
++                                      src/poly/kernels_p100.cu)
++  target_include_directories(poly_p100_small_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${_strata_gg}/include
++                                                         ${_strata_gpu_include_directories})
++  target_link_libraries(poly_p100_small_test PRIVATE ggml-cpu ggml-base ${_strata_gpu_blas_target}
++                                                     ${_strata_gpu_runtime_target} Threads::Threads)
++  set_target_properties(poly_p100_small_test PROPERTIES CUDA_STANDARD 17)
++  # P100 port: nvcc 12.9's front end crashes on this file in C++20 mode with GCC 13's libstdc++
++  # ("internal error: assertion failed at lexical.c ... find_allocated_name_reference"); C++17 compiles it.
++  set_target_properties(poly_inkling2_test PROPERTIES CUDA_STANDARD 17)
+   # the pool of the CPU experts, without a model
+   add_executable(poly_workers_test src/poly/workers_test.cpp src/poly/cpu_experts.cpp)
+   target_include_directories(poly_workers_test PRIVATE ${_strata_gg}/include)
+@@ -2278,7 +2307,7 @@ if(STRATA_NATIVE_EXPERTS AND (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT S
+   target_link_libraries(poly_mxfp4_test PRIVATE strata_kernels ggml-base ${_strata_gpu_runtime_target})
+   # the Q8_0 KV cache kernels (store_q8 / store_q8_at) against a host reference (GPU, synthetic, no model)
+   if(STRATA_BUILD_TESTS)
+-    add_executable(poly_kv_q8_test src/poly/kv_q8_test.cpp src/poly/kernels.cu)
++    add_executable(poly_kv_q8_test src/poly/kv_q8_test.cpp src/poly/kernels.cu src/poly/kernels_p100.cu)
+     target_include_directories(poly_kv_q8_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                                        ${_strata_gpu_include_directories})
+     target_link_libraries(poly_kv_q8_test PRIVATE ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target}
+@@ -2289,7 +2318,7 @@ if(STRATA_NATIVE_EXPERTS AND (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT S
+   # same numbers in fp16.  The reference is ggml-cpu's quantize_row_q8_0_ref, hence the ggml links; under HIP the
+   # mma tier's probes are behind STRATA_USE_HIP (the dp4a tier is what runs there anyway).
+   if(STRATA_BUILD_TESTS)
+-    add_executable(poly_kv_int8_test src/poly/kv_int8_test.cpp src/poly/kernels.cu)
++    add_executable(poly_kv_int8_test src/poly/kv_int8_test.cpp src/poly/kernels.cu src/poly/kernels_p100.cu)
+     target_include_directories(poly_kv_int8_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                                       ${_strata_gpu_include_directories} ${_strata_gg}/include)
+     target_link_libraries(poly_kv_int8_test PRIVATE ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target}
+diff --git a/include/strata/kernels/iq_kernels.hpp b/include/strata/kernels/iq_kernels.hpp
+index 67ac946..3b65f57 100644
+--- a/include/strata/kernels/iq_kernels.hpp
++++ b/include/strata/kernels/iq_kernels.hpp
+@@ -32,6 +32,9 @@ struct MmvqIds;
+ /// native_mmvq_ids() are the entry points.
+ void iq_mmvq_slots(int ggml_type, const MmvqSlots& slots, int count, int n_in, int n_out, void* stream);
+ void iq_mmvq_ids(int ggml_type, const MmvqIds& ids, int count, int n_in, int n_out, void* stream);
++/// Inkling2-P100 port: whether a Q8_0 slots launch of rows of n_in values goes to the Pascal kernel (a 6.x card,
++/// STRATA_Q8_0_SM60=1; measured slower, so off by default); native_mmvq's slots launches then hand it to iq_mmvq_slots / iq_mmvq_ids.
++bool iq_q8_0_sm60_takes(int n_in);
+ 
+ /// Dequantize `n` contiguous values (n a multiple of 256) to fp16 / fp32; fp16 times `*scale` when given (device:
+ /// an NVFP4 expert's s_down, read by the kernel itself so the source may be released right after it).
+diff --git a/include/strata/poly/kernels.hpp b/include/strata/poly/kernels.hpp
+index d48f630..d096a19 100644
+--- a/include/strata/poly/kernels.hpp
++++ b/include/strata/poly/kernels.hpp
+@@ -449,6 +449,13 @@ void inkling_control_apply(const float* cur, const float* msg, const float* gain
+ void inkling_conv4(const float* x, float* state, const float* w, const float* dyn, int head_dim, float* out,
+                    int channels, int rows, void* stream, float* snap = nullptr, size_t stride = 0,
+                    unsigned snaps = 0);
++/// Inkling2-P100 port: inkling_conv4 without dynamic taps, then its output written into (add false) or added to
++/// (add true) stream dst of r - inkling_write_stream / inkling_add_to_stream(nullptr, out, ...) - in one launch for
++/// a decode step, the same bits.  STRATA_INKLING_CONV_STREAM_OLD=1 makes inkling_conv4_stream_on() false.
++bool inkling_conv4_stream_on();
++void inkling_conv4_stream(const float* x, float* state, const float* w, float* out, int channels, int rows,
++                          void* stream, float* snap, size_t stride, unsigned snaps, float* r, int streams, int dst,
++                          bool add);
+ 
+ /// Optional per-channel `scale` multiply, per-head L2 norm clamp `<= threshold`, and (if `is_global`)
+ /// log-scale tau(pos) = 1 + log_alpha * ln(max(1, (pos + 1) / log_floor)). Supports `at` for CUDA graphs.
+@@ -456,6 +463,22 @@ void inkling_l2_clip(const float* x, const float* scale, float* out, int dim, in
+                      int64_t pos, bool is_global, float log_floor, float log_alpha, int rows,
+                      const long long* at, void* stream);
+ 
++/// Inkling2-P100 port: for one decode token with head_dim 128 and a q8_0 cache, the L2 clips of Q (into q), K (in
++/// place) and R (into r), V's parameterless RMSNorm (in place), and K and V into the cache row at *at_store (mod
++/// ring when ring > 0), in one launch: what inkling_l2_clip x3, rms_norm and store_q8_at x2 give, to the bit.
++/// STRATA_INKLING_QKVR_OLD=1 makes inkling_qkvr_store_on() false (the caller then launches those).
++struct InklingQkvr {
++    const float* qraw; const float* qscale; float* q; int n_head;
++    const float* rraw; const float* rscale; float* r; int n_rel;
++    float* k; float* v; int n_kv;
++    float qk_clip, rel_clip; bool is_global; float log_floor, log_alpha;
++    const long long* at; long long pos;
++    int8_t* k_codes; uint16_t* k_scales; int8_t* v_codes; uint16_t* v_scales;
++    const long long* at_store; int ring; float eps;
++};
++bool inkling_qkvr_store_on();
++void inkling_qkvr_store(const InklingQkvr& a, void* stream);
++
+ /// Per-query relative-position distance bias table:
+ /// table[(t * n_head + h) * n_extent + d] = dot(r_cur[t, h], rel_bias[d]) - sinks[t, h] for d in [0, n_extent).
+ void inkling_rel_table(const float* r_cur, const float* rel_bias, const float* sinks, float* table, int n_rel,
+@@ -482,6 +505,16 @@ void inkling_attend(const float* q, const uint16_t* kcache, const uint16_t* vcac
+                     const long long* at = nullptr, int room = 0, Kvq8 kq8 = {}, Kvq8 vq8 = {}, Kvq4 kq4 = {},
+                     Kvq4 vq4 = {});
+ 
++/// Inkling2-P100 port: inkling_attend for a q8_0 K and V cache, head dim 128 and 3 query heads a KV head, with the
++/// distance bias computed from r_cur ([rows][n_head][16]) and rel_bias ([n_extent][16]) in place of a table: the
++/// keys over many more blocks (see kernels_inkling2.cu).  `score` holds rows x n_head x max_splits x (dim + 2)
++/// floats.  False, with nothing launched, for a shape or cache it does not take (STRATA_INKLING_ATTN_OLD=1: never).
++bool inkling_attend_q8_on();
++bool inkling_attend_q8(const float* q, Kvq8 kq8, Kvq8 vq8, const float* r_cur, const float* rel_bias, int n_rel,
++                       const float* sinks, int n_extent, int64_t pos, int rows, float* score, int max_splits, float* out,
++                       int dim, int n_head, int kv_heads, float scale, void* stream, int window, int ring,
++                       const long long* at, int room);
++
+ /// Inkling 2 prompt-batch attention using cuBLAS GEMM tiles + online block softmax with distance bias + zero sink.
+ void inkling_attend_batch(void* blas, const float* q, const uint16_t* kcache, const uint16_t* vcache,
+                           const float* table, const float* sinks, int n_extent, int64_t pos, int rows, float* score,
+diff --git a/include/strata/poly/kernels_p100.hpp b/include/strata/poly/kernels_p100.hpp
+new file mode 100644
+index 0000000..7c5368c
+--- /dev/null
++++ b/include/strata/poly/kernels_p100.hpp
+@@ -0,0 +1,47 @@
++// include/strata/poly/kernels_p100.hpp - decode kernels written for the Tesla P100 (Pascal GP100, compute
++// capability 6.0) by the Inkling2-P100 port.  Each launcher returns false, with nothing launched, for a shape or a
++// card it does not take; the caller then runs its usual kernel.
++//
++// On by default on compute capability 6.x, off on other cards: STRATA_P100_GEMV=1 turns them on anywhere,
++// STRATA_P100_GEMV=0 off everywhere.
++#pragma once
++
++#include <cstddef>
++#include <cstdint>
++
++namespace strata::poly::p100 {
++
++/// Whether the P100 kernels are used on this process's card (read once).
++bool on();
++
++/// y[t][o] = sum_i w[o][i] * x[t][i] for t < rows tokens: the weights are read once for up to 4 tokens (a decode
++/// step or a window of guesses), where gemv_kernel read them once a token.  W is BF16 or F32, row-major n_out x n_in.
++/// Only rows_per_x == n_out (one input a token), n_in a multiple of 8 and 16-byte aligned w and x.
++bool gemv_bf16(const uint16_t* w, const float* x, float* y, int n_in, int n_out, int rows_per_x, int rows,
++               void* stream);
++bool gemv_f32(const float* w, const float* x, float* y, int n_in, int n_out, int rows_per_x, int rows, void* stream);
++
++/// n floats at p to zero with a kernel.  On a P100 a cudaMemsetAsync node of a layer's graph went through the copy
++/// engine and waited behind the expert uploads (4.5 MB, ~400 us each) on another stream: the decode stalled for them.
++void zero_f32(float* p, size_t n, void* stream);
++
++// ---- Q8R: a Q8_0 dense matrix repacked in VRAM for Pascal (the same bytes, row for row) ----------------------
++// A row of a GGUF Q8_0 matrix is n_in / 32 blocks of {fp16 d, int8 q[32]}; its Q8R row is the row's n_in int8 values
++// then its n_in / 32 fp16 scales, in the same 34 * n_in / 32 bytes and at the same place.  So a matrix made of
++// several (a fused projection and its views) repacks as one, its rows start where they did, and every load the
++// GEMV makes is 16 bytes and aligned (n_in a multiple of 256: rows of a multiple of 16 bytes).  Dequantized it is
++// bit for bit the GGUF matrix (the same q and d).
++//
++// On by default on compute capability 6.x where the engine asks (Inkling 2), off elsewhere: STRATA_P100_Q8R=0 off.
++bool q8r_on();
++/// Whether a Q8_0 matrix of rows of n_in values can be repacked.
++bool q8r_takes(int n_in);
++/// GGUF Q8_0 -> Q8R in place, on `stream` (after the copy that brought the matrix in).
++void q8r_repack(void* w, int n_in, int rows, void* stream);
++/// The matrix as floats, row-major rows x n_in (a prompt batch's GEMM).
++void q8r_to_f32(const void* w, float* out, int n_in, int rows, void* stream);
++/// y[t][o] = sum_i w[o][i] * x[t][i] for t < ncols columns of Q8_1 activations (native_quantize_q8_1's: column t at
++/// x_q8_1 + t * n_in / 32 blocks), the weights read once for up to 8 of them.
++void q8r_gemv(const void* w, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream);
++
++}  // namespace strata::poly::p100
+diff --git a/src/kernels/cuda/iq_kernels.cu b/src/kernels/cuda/iq_kernels.cu
+index 6872ca4..f4a93d5 100644
+--- a/src/kernels/cuda/iq_kernels.cu
++++ b/src/kernels/cuda/iq_kernels.cu
+@@ -26,6 +26,7 @@
+ #include <type_traits>
+ 
+ namespace strata::kernels {
++#include "nvfp4_sm60.cuh"   // Inkling2-P100 port: the NVFP4 experts on Pascal
+ namespace {
+ 
+ void check(const char* what) {
+@@ -3480,6 +3481,15 @@ void quantize_q8_1_rows(const float* x, int64_t n_rows, int64_t n_cols, void* y,
+ void iq_mmvq(int t, const void* w, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream) {
+     const size_t rb = iq_row_bytes(t, n_in);
+     cudaStream_t s = (cudaStream_t) stream;
++    if (t == 40 && ncols == 1 && nvfp4sm60::takes(n_in) && nvfp4sm60::on()) {   // more columns: the decode-once kernel
++        MmvqSlots sl{};
++        sl.w[0] = w;
++        sl.x[0] = x_q8_1;
++        sl.y[0] = y;
++        nvfp4sm60::launch(sl, 1, rb, n_in, n_out, s);
++        check("nvfp4_sm60");
++        return;
++    }
+     const auto* W = (const uint8_t*) w;
+     const auto* X = (const block_q8_1*) x_q8_1;
+     switch (t) {
+@@ -3506,7 +3516,17 @@ __global__ void __launch_bounds__(128) mmvq_slots_kernel(S slots, size_t row_byt
+ 
+ template<typename S>
+ void slots_of(int t, const S& slots, int count, int n_in, int n_out, void* stream) {
++    if (t == 8) {   // only handed here by native_mmvq's launch_slots_of when iq_q8_0_sm60_takes() said so
++        nvfp4sm60::q8_launch(slots, count, n_in, n_out, (cudaStream_t) stream);
++        check("q8_0_sm60 slots");
++        return;
++    }
+     const size_t rb = iq_row_bytes(t, n_in);
++    if (t == 40 && nvfp4sm60::takes(n_in) && nvfp4sm60::on()) {
++        nvfp4sm60::launch(slots, count, rb, n_in, n_out, (cudaStream_t) stream);
++        check("nvfp4_sm60 slots");
++        return;
++    }
+     const dim3 grid((unsigned) ((n_out + 3) / 4), (unsigned) count), block(32, 4);
+     switch (t) {
+ #define STRATA_MMVQ(T) case T: mmvq_slots_kernel<T, S><<<grid, block, 0, (cudaStream_t) stream>>>(slots, rb, n_in, n_out); break;
+@@ -3518,6 +3538,8 @@ void slots_of(int t, const S& slots, int count, int n_in, int n_out, void* strea
+ }
+ }  // namespace
+ 
++bool iq_q8_0_sm60_takes(int n_in) { return nvfp4sm60::q8_takes(n_in) && nvfp4sm60::q8_on(); }
++
+ void iq_mmvq_slots(int t, const MmvqSlots& slots, int count, int n_in, int n_out, void* stream) {
+     slots_of(t, slots, count, n_in, n_out, stream);
+ }
+diff --git a/src/kernels/cuda/native_mmvq.cu b/src/kernels/cuda/native_mmvq.cu
+index b1d71ef..ac1dcf3 100644
+--- a/src/kernels/cuda/native_mmvq.cu
++++ b/src/kernels/cuda/native_mmvq.cu
+@@ -213,6 +213,51 @@ __global__ void native_add_rms_norm_q8_1_kernel(float* __restrict__ x, const flo
+     const float* ar = add ? add + std::size_t(blockIdx.x) * n : nullptr;
+     float* yr = y + std::size_t(blockIdx.x) * n;
+     Q81Block* qr = yq + std::size_t(blockIdx.x) * (n / Q8K);
++    // Inkling2-P100 port: when every thread is a summing thread and a row is at most 4 values a thread, the values
++    // and the norm weights are loaded once, up front, and kept in registers for the second pass (on a P100 the
++    // second pass's loads were a third of this kernel's 9.7 us).  The same operations in the same order.
++    constexpr int kPer = 4;
++    if (SUM == (int) blockDim.x && n <= kPer * SUM) {
++        float vs[kPer], ws[kPer];
++        float ss = 0.0f;
++#pragma unroll
++        for (int u = 0; u < kPer; ++u) {   // clamped indices: every load made at once, the extra ones dropped below
++            const int i = min((int) threadIdx.x + u * SUM, n - 1);
++            vs[u] = xr[i];
++            ws[u] = w[i];
++            if (ar) vs[u] = __fadd_rn(vs[u], ar[i]);
++        }
++#pragma unroll
++        for (int u = 0; u < kPer; ++u) {
++            const int i = threadIdx.x + u * SUM;
++            if (i < n) {
++                if (ar) xr[i] = vs[u];
++                ss = __fmaf_rn(vs[u], vs[u], ss);
++            }
++        }
++        ss = warp_sum(ss);
++        if ((threadIdx.x & 31) == 0) part[threadIdx.x >> 5] = ss;
++        __syncthreads();
++        float sum = 0.0f;
++        for (int k = 0; k < SUM / WARP; ++k) sum = __fadd_rn(sum, part[k]);
++        const float scale = __fdiv_rn(1.0f, __fsqrt_rn(__fadd_rn(__fdiv_rn(sum, float(n)), eps)));
++#pragma unroll
++        for (int u = 0; u < kPer; ++u) {
++            const int i = threadIdx.x + u * SUM;
++            if (u * SUM >= n) break;   // the same for the whole block: n is a multiple of 32 and of every warp's rows
++            const float xi = __fmul_rn(__fmul_rn(vs[u], scale), ws[u]);
++            if (i < n) yr[i] = xi;
++            const float amax = warp_max(fabsf(xi));
++            const float bsum = warp_sum(xi);
++            const float d = q8_1_finite(amax / 127.0f);
++            const int8_t q = q8_1_quant(xi, d, amax);
++            if (i < n) {
++                qr[i / Q8K].qs[i % Q8K] = q;
++                if (i % Q8K == 0) qr[i / Q8K].ds = q8_1_ds(d, bsum);
++            }
++        }
++        return;
++    }
+     if (threadIdx.x < SUM) {
+         float ss = 0.0f;
+         for (int i = threadIdx.x; i < n; i += SUM) {
+@@ -3215,7 +3260,7 @@ void launch_slots_of(int ggml_type, const S& slots, int count, int n_in, int n_o
+     const bool small = ggml_type == 2 || ggml_type == 6 || ggml_type == 8 || ggml_type == 20 || ggml_type == 39;
+     validate_shape(n_in, 1, small || ggml_type == 7 ? 32 : ggml_type == 42 || ggml_type == 40 ? 64 : 256);
+     validate_stream(stream);
+-    if (slots_kind(ggml_type) == 2) {
++    if (slots_kind(ggml_type) == 2 || (ggml_type == 8 && iq_q8_0_sm60_takes(n_in))) {
+         if constexpr (std::is_same_v<S, MmvqSlots>) iq_mmvq_slots(ggml_type, slots, count, n_in, n_out, stream);
+         else iq_mmvq_ids(ggml_type, slots, count, n_in, n_out, stream);
+         return;
+diff --git a/src/kernels/cuda/nvfp4_sm60.cuh b/src/kernels/cuda/nvfp4_sm60.cuh
+new file mode 100644
+index 0000000..a7abd55
+--- /dev/null
++++ b/src/kernels/cuda/nvfp4_sm60.cuh
+@@ -0,0 +1,342 @@
++// src/kernels/cuda/nvfp4_sm60.cuh - the NVFP4 expert GEMV for Pascal GP100 (compute capability 6.0), written for
++// Inkling-2-Mini on a Tesla P100 (the Inkling2-P100 port).  Included by iq_kernels.cu, which hands it the slots
++// launches of NVFP4 matrices (an expert's fused gate/up, its down) and single products, on a 6.x card unless
++// STRATA_NVFP4_SM60=0 (=1: on any card).
++//
++// Why: mmvq_slots_kernel<40> read 260 GB/s on the P100 (one warp a row: 72 lane-calls of 32 values for a row of
++// 2,304, so a third of the lanes idle in the last pass; the activations read from global memory by every row; a
++// 5-shuffle sum a row).  Here a block stages its slot's Q8_1 activations once in shared memory (an int8 plane and a
++// float a 32), every row has 8 lanes that each take its 16-value sub-blocks k = lane, lane + 8, ... (18 of them for
++// a row of 2,304, 9 for 1,152: no idle lane), and the row's sum is 3 shuffles.  The arithmetic is vec_dot_nvfp4_q8_1's:
++// the doubled E2M1 codes through the same 16-entry byte table (here in registers), the same integer dot (STRATA_DP4A,
++// four VMAD on sm_60), the UE4M3 scale halved (a 256-entry table in shared memory, exact), times the activation's
++// d; only the order the floats are added in differs (rounding only).
++#pragma once
++
++namespace nvfp4sm60 {
++
++constexpr int THREADS = 256;
++constexpr int LPR = 8;                      // lanes a row
++constexpr int RPW = 32 / LPR;               // rows a warp
++constexpr int RPB = (THREADS / 32) * RPW;   // rows a block
++constexpr int MAX_IN = 4096;
++
++// ue4m3_to_f32_half's value for every byte (ggml's ggml_ue4m3_to_fp32: 0 and 0x7F are 0, bit 7 is not looked at)
++__device__ __forceinline__ float ue4m3_half(uint32_t x) {
++    if (x == 0 || x == 0x7F) return 0.0f;
++    const uint32_t exp = (x >> 3) & 0xF, man = x & 0x7;
++    return exp == 0 ? (float) man * 0.0009765625f : __uint_as_float(((exp + 119u) << 23) | (man << 20));
++}
++
++// llama.cpp's get_int_from_table_16 with the table in registers: 8 codes -> the int8 values of the low nibbles (x)
++// and of the high nibbles (y)
++__device__ __forceinline__ int2 lut16(const uint32_t q4, const uint32_t t0, const uint32_t t1, const uint32_t t2,
++                                      const uint32_t t3) {
++    uint32_t tmp[2];
++    const uint32_t sel = 0x32103210u | ((q4 & 0x88888888u) >> 1);
++#pragma unroll
++    for (uint32_t i = 0; i < 2; ++i) {
++        const uint32_t shift = 16 * i;
++        const uint32_t lo = __byte_perm(t0, t1, q4 >> shift);
++        const uint32_t hi = __byte_perm(t2, t3, q4 >> shift);
++        tmp[i] = __byte_perm(lo, hi, sel >> shift);
++    }
++    return make_int2((int) __byte_perm(tmp[0], tmp[1], 0x6420), (int) __byte_perm(tmp[0], tmp[1], 0x7531));
++}
++
++static_assert(THREADS == 256, "the scale table is one entry a thread");
++
++// Two 16-bit products added to c: (w.lo * a.lo) + (w.hi * a.hi) + c, as two XMAD.S16.S16 (full rate on GP100,
++// where the VMAD that STRATA_DP4A becomes is not): the same integer as the int8 dot of the same values.
++__device__ __forceinline__ int dot2_s16(int w, int a, int c) {
++    int r;
++    asm("{\n\t.reg .s16 wl, wh, al, ah;\n\t.reg .s32 t;\n\t"
++        "mov.b32 {wl, wh}, %1;\n\tmov.b32 {al, ah}, %2;\n\t"
++        "mad.wide.s16 t, wl, al, %3;\n\tmad.wide.s16 %0, wh, ah, t;\n\t}"
++        : "=r"(r) : "r"(w), "r"(a), "r"(c));
++    return r;
++}
++// two bytes of x to two sign-extended 16-bit values: prmt's sign mode (the selector's high bit of a nibble)
++__device__ __forceinline__ int sext2(unsigned x, unsigned sel) {
++    unsigned r;
++    asm("prmt.b32 %0, %1, 0, %2;" : "=r"(r) : "r"(x), "r"(sel));
++    return (int) r;
++}
++// lut16 without its last two byte_perms: tmp[0] = the bytes of nibbles 0-3 in order, tmp[1] of nibbles 4-7
++__device__ __forceinline__ void lut16_raw(const uint32_t q4, const uint32_t t0, const uint32_t t1, const uint32_t t2,
++                                          const uint32_t t3, uint32_t (&tmp)[2]) {
++    const uint32_t sel = 0x32103210u | ((q4 & 0x88888888u) >> 1);
++#pragma unroll
++    for (uint32_t i = 0; i < 2; ++i) {
++        const uint32_t shift = 16 * i;
++        const uint32_t lo = __byte_perm(t0, t1, q4 >> shift);
++        const uint32_t hi = __byte_perm(t2, t3, q4 >> shift);
++        tmp[i] = __byte_perm(lo, hi, sel >> shift);
++    }
++}
++
++// The kernel below with the integer dot as 16-bit multiply-adds (XMAD) in place of STRATA_DP4A's VMAD: the
++// activations are staged as sign-extended 16-bit pairs, the codes' bytes go to 16-bit pairs with one prmt each.
++// Every sub-block's integer sum is the same as the VMAD kernel's, so every output is bitwise the same.
++template <typename S>
++__global__ void __launch_bounds__(THREADS) slots_x_kernel(S slots, size_t row_bytes, int n_in, int n_out) {
++    __shared__ __align__(16) int sx[MAX_IN / 2];   // the activations as 16-bit pairs (v0, v1), (v2, v3), ...
++    __shared__ float sd[MAX_IN / 32];
++    __shared__ float slut[256];
++    const SlotPtrs at = slot_ptrs(slots, int(blockIdx.y));
++    const block_q8_1* x = (const block_q8_1*) at.x;
++    const int nq = n_in / 32;
++    for (int i = (int) threadIdx.x; i < nq * 8; i += THREADS) {
++        const unsigned w = (unsigned) reinterpret_cast<const int*>(x[i >> 3].qs)[i & 7];
++        sx[2 * i] = sext2(w, 0x9180u);       // values 4i, 4i+1
++        sx[2 * i + 1] = sext2(w, 0xB3A2u);   // values 4i+2, 4i+3
++    }
++    for (int b = (int) threadIdx.x; b < nq; b += THREADS) sd[b] = __low2float(x[b].ds);
++    slut[threadIdx.x] = ue4m3_half(threadIdx.x);
++    __syncthreads();
++
++    const uint32_t t0 = 0x03020100u, t1 = 0x0c080604u, t2 = 0xfdfeff00u, t3 = 0xf4f8fafcu;
++    const int lane = (int) threadIdx.x & 31, warp = (int) threadIdx.x >> 5;
++    const int sub = lane & (LPR - 1);
++    const int row = (int) blockIdx.x * RPB + warp * RPW + lane / LPR;
++    const int nsb = n_in / 16;
++    float acc = 0.0f;
++    if (row < n_out) {
++        const uint8_t* wr = (const uint8_t*) at.w + (size_t) row * row_bytes;
++#pragma unroll 3
++        for (int k = sub; k < nsb; k += LPR) {
++            const uint8_t* blk = wr + (size_t) (k >> 2) * 36;
++            const int s = k & 3;
++            const uint32_t sc = __ldg(reinterpret_cast<const uint32_t*>(blk));
++            const uint32_t q0 = __ldg(reinterpret_cast<const uint32_t*>(blk + 4) + 2 * s);
++            const uint32_t q1 = __ldg(reinterpret_cast<const uint32_t*>(blk + 4) + 2 * s + 1);
++            uint32_t a[2], b[2];
++            lut16_raw(q0, t0, t1, t2, t3, a);   // a[0] = v0 v8 v1 v9, a[1] = v2 v10 v3 v11
++            lut16_raw(q1, t0, t1, t2, t3, b);   // b[0] = v4 v12 v5 v13, b[1] = v6 v14 v7 v15
++            const int4 x0 = *reinterpret_cast<const int4*>(sx + 8 * k);       // (a0,a1) (a2,a3) (a4,a5) (a6,a7)
++            const int4 x1 = *reinterpret_cast<const int4*>(sx + 8 * k + 4);   // (a8,a9) ... (a14,a15)
++            int sumi = dot2_s16(sext2(a[0], 0xA280u), x0.x, 0);      // v0, v1
++            sumi = dot2_s16(sext2(a[1], 0xA280u), x0.y, sumi);       // v2, v3
++            sumi = dot2_s16(sext2(b[0], 0xA280u), x0.z, sumi);       // v4, v5
++            sumi = dot2_s16(sext2(b[1], 0xA280u), x0.w, sumi);       // v6, v7
++            sumi = dot2_s16(sext2(a[0], 0xB391u), x1.x, sumi);       // v8, v9
++            sumi = dot2_s16(sext2(a[1], 0xB391u), x1.y, sumi);       // v10, v11
++            sumi = dot2_s16(sext2(b[0], 0xB391u), x1.z, sumi);       // v12, v13
++            sumi = dot2_s16(sext2(b[1], 0xB391u), x1.w, sumi);       // v14, v15
++            acc += slut[(sc >> (8 * s)) & 0xffu] * sd[k >> 1] * (float) sumi;
++        }
++    }
++#pragma unroll
++    for (int o = LPR / 2; o > 0; o >>= 1) acc += __shfl_xor_sync(0xffffffffu, acc, o);
++    if (sub == 0 && row < n_out) at.y[row] = acc;
++}
++
++// The XMAD kernel with the codes decoded by a 256-entry table in shared memory in place of lut16 and sext2: a code
++// byte (values j and j+8 of a sub-block) is one lookup giving both as 16-bit values, and the activations are staged
++// as the matching pairs (a_j, a_{j+8}).  The same integer sums, so bitwise the XMAD and VMAD kernels' outputs.
++// STRATA_NVFP4_SM60=3 takes it.
++template <typename S>
++__global__ void __launch_bounds__(THREADS) slots_t_kernel(S slots, size_t row_bytes, int n_in, int n_out) {
++    __shared__ __align__(16) int sx[MAX_IN / 2];   // per 16 values: (a0,a8) (a1,a9) ... (a7,a15)
++    __shared__ float sd[MAX_IN / 32];
++    __shared__ float slut[256];
++    __shared__ int stab[256];                       // code byte -> (kv[lo], kv[hi]) as two int16
++    const SlotPtrs at = slot_ptrs(slots, int(blockIdx.y));
++    const block_q8_1* x = (const block_q8_1*) at.x;
++    const int nq = n_in / 32;
++    {
++        const int b = (int) threadIdx.x;   // THREADS == 256
++        const int kvv[16] = {0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12};
++        stab[b] = (int) (((unsigned) (kvv[b & 15] & 0xffff)) | ((unsigned) (kvv[b >> 4] & 0xffff) << 16));
++    }
++    for (int i = (int) threadIdx.x; i < nq * 16; i += THREADS) {   // pair i: sub-block i >> 3, j = i & 7
++        const int sb = i >> 3, j = i & 7;
++        const int8_t* q = x[sb >> 1].qs + (sb & 1) * 16;
++        sx[i] = (int) (((unsigned) ((int) q[j] & 0xffff)) | ((unsigned) ((int) q[j + 8] & 0xffff) << 16));
++    }
++    for (int b = (int) threadIdx.x; b < nq; b += THREADS) sd[b] = __low2float(x[b].ds);
++    slut[threadIdx.x] = ue4m3_half(threadIdx.x);
++    __syncthreads();
++
++    const int lane = (int) threadIdx.x & 31, warp = (int) threadIdx.x >> 5;
++    const int sub = lane & (LPR - 1);
++    const int row = (int) blockIdx.x * RPB + warp * RPW + lane / LPR;
++    const int nsb = n_in / 16;
++    float acc = 0.0f;
++    if (row < n_out) {
++        const uint8_t* wr = (const uint8_t*) at.w + (size_t) row * row_bytes;
++#pragma unroll 3
++        for (int k = sub; k < nsb; k += LPR) {
++            const uint8_t* blk = wr + (size_t) (k >> 2) * 36;
++            const int s = k & 3;
++            const uint32_t sc = __ldg(reinterpret_cast<const uint32_t*>(blk));
++            const uint32_t q0 = __ldg(reinterpret_cast<const uint32_t*>(blk + 4) + 2 * s);
++            const uint32_t q1 = __ldg(reinterpret_cast<const uint32_t*>(blk + 4) + 2 * s + 1);
++            const int4 x0 = *reinterpret_cast<const int4*>(sx + 8 * k);
++            const int4 x1 = *reinterpret_cast<const int4*>(sx + 8 * k + 4);
++            int sumi = dot2_s16(stab[q0 & 0xffu], x0.x, 0);
++            sumi = dot2_s16(stab[(q0 >> 8) & 0xffu], x0.y, sumi);
++            sumi = dot2_s16(stab[(q0 >> 16) & 0xffu], x0.z, sumi);
++            sumi = dot2_s16(stab[q0 >> 24], x0.w, sumi);
++            sumi = dot2_s16(stab[q1 & 0xffu], x1.x, sumi);
++            sumi = dot2_s16(stab[(q1 >> 8) & 0xffu], x1.y, sumi);
++            sumi = dot2_s16(stab[(q1 >> 16) & 0xffu], x1.z, sumi);
++            sumi = dot2_s16(stab[q1 >> 24], x1.w, sumi);
++            acc += slut[(sc >> (8 * s)) & 0xffu] * sd[k >> 1] * (float) sumi;
++        }
++    }
++#pragma unroll
++    for (int o = LPR / 2; o > 0; o >>= 1) acc += __shfl_xor_sync(0xffffffffu, acc, o);
++    if (sub == 0 && row < n_out) at.y[row] = acc;
++}
++
++template <typename S>
++__global__ void __launch_bounds__(THREADS) slots_kernel(S slots, size_t row_bytes, int n_in, int n_out) {
++    __shared__ __align__(16) int8_t sq[MAX_IN];
++    __shared__ float sd[MAX_IN / 32];
++    __shared__ float slut[256];
++    const SlotPtrs at = slot_ptrs(slots, int(blockIdx.y));
++    const block_q8_1* x = (const block_q8_1*) at.x;
++    const int nq = n_in / 32;
++    for (int i = (int) threadIdx.x; i < nq * 8; i += THREADS)
++        reinterpret_cast<int*>(sq)[i] = reinterpret_cast<const int*>(x[i >> 3].qs)[i & 7];
++    for (int b = (int) threadIdx.x; b < nq; b += THREADS) sd[b] = __low2float(x[b].ds);
++    slut[threadIdx.x] = ue4m3_half(threadIdx.x);   // THREADS == 256
++    __syncthreads();
++
++    // kvalues_fp4 as bytes: 0 1 2 3 | 4 6 8 12 | 0 -1 -2 -3 | -4 -6 -8 -12
++    const uint32_t t0 = 0x03020100u, t1 = 0x0c080604u, t2 = 0xfdfeff00u, t3 = 0xf4f8fafcu;
++    const int lane = (int) threadIdx.x & 31, warp = (int) threadIdx.x >> 5;
++    const int sub = lane & (LPR - 1);
++    const int row = (int) blockIdx.x * RPB + warp * RPW + lane / LPR;
++    const int nsb = n_in / 16;
++    float acc = 0.0f;
++    if (row < n_out) {
++        const uint8_t* wr = (const uint8_t*) at.w + (size_t) row * row_bytes;
++#pragma unroll 3
++        for (int k = sub; k < nsb; k += LPR) {
++            const uint8_t* blk = wr + (size_t) (k >> 2) * 36;   // block_nvfp4: d[4] (UE4M3), then qs[32]
++            const int s = k & 3;
++            const uint32_t sc = __ldg(reinterpret_cast<const uint32_t*>(blk));
++            const uint32_t q0 = __ldg(reinterpret_cast<const uint32_t*>(blk + 4) + 2 * s);
++            const uint32_t q1 = __ldg(reinterpret_cast<const uint32_t*>(blk + 4) + 2 * s + 1);
++            const int2 v0 = lut16(q0, t0, t1, t2, t3), v1 = lut16(q1, t0, t1, t2, t3);
++            const int4 a = *reinterpret_cast<const int4*>(sq + 16 * k);
++            int sumi = STRATA_DP4A(v0.x, a.x, 0);   // values 0-3 of the sub-block
++            sumi = STRATA_DP4A(v1.x, a.y, sumi);    // 4-7
++            sumi = STRATA_DP4A(v0.y, a.z, sumi);    // 8-11
++            sumi = STRATA_DP4A(v1.y, a.w, sumi);    // 12-15
++            acc += slut[(sc >> (8 * s)) & 0xffu] * sd[k >> 1] * (float) sumi;
++        }
++    }
++#pragma unroll
++    for (int o = LPR / 2; o > 0; o >>= 1) acc += __shfl_xor_sync(0xffffffffu, acc, o);
++    if (sub == 0 && row < n_out) at.y[row] = acc;
++}
++
++// STRATA_NVFP4_SM60: 0 the kernels this replaces, 1 or unset (on a 6.x card) the XMAD kernel, 2 the VMAD kernel
++inline int mode() {
++    static const int v = [] {
++        const char* e = std::getenv("STRATA_NVFP4_SM60");
++        return e && (e[0] == '2' || e[0] == '3') ? e[0] - '0' : 1;
++    }();
++    return v;
++}
++
++inline bool on() {
++    static const bool v = [] {
++        const char* e = std::getenv("STRATA_NVFP4_SM60");
++        if (e && e[0] == '0') return false;
++        if (e && (e[0] == '1' || e[0] == '2' || e[0] == '3')) return true;
++        int dev = 0, major = 0;
++        if (cudaGetDevice(&dev) != cudaSuccess ||
++            cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev) != cudaSuccess)
++            return false;
++        if (major == 6)
++            std::fprintf(stderr, "strata: NVFP4 experts on the Pascal kernel (nvfp4_sm60.cuh; STRATA_NVFP4_SM60=0 turns it off, =2 its VMAD form)\n");
++        return major == 6;
++    }();
++    return v;
++}
++
++inline bool takes(int n_in) { return n_in % 64 == 0 && n_in >= 64 && n_in <= MAX_IN; }
++
++template <typename S>
++void launch(const S& slots, int count, size_t row_bytes, int n_in, int n_out, cudaStream_t s) {
++    const dim3 grid((unsigned) ((n_out + RPB - 1) / RPB), (unsigned) count);
++    if (mode() == 2) slots_kernel<S><<<grid, THREADS, 0, s>>>(slots, row_bytes, n_in, n_out);
++    else if (mode() == 3) slots_t_kernel<S><<<grid, THREADS, 0, s>>>(slots, row_bytes, n_in, n_out);
++    else slots_x_kernel<S><<<grid, THREADS, 0, s>>>(slots, row_bytes, n_in, n_out);
++}
++
++// Q8_0 experts (the Inkling2-P100 file's coda layers, BF16 requantized to Q8_0) in the same frame: a block stages its
++// slot's activations as 16-bit pairs, 8 lanes a row take its 32-value blocks b = lane, lane + 8, ... .  A GGUF
++// Q8_0 block is 34 bytes (half d, int8 qs[32]), so 2-byte aligned: a lane reads the 9 aligned words around it and
++// lines its bytes up with one prmt a word (b odd: the words as they are; b even: shifted by 2 bytes).  The integer
++// dot as XMAD (the same integer as dp4a's); llama.cpp's vec_dot_q8_0_q8_1 float arithmetic (d_w * d_x * sumi), the
++// floats added in another order.  Measured slower than the native kernel: STRATA_Q8_0_SM60=1 only.
++template <typename S>
++__global__ void __launch_bounds__(THREADS) q8_0_slots_kernel(S slots, size_t row_bytes, int n_in, int n_out) {
++    __shared__ __align__(16) int sx[MAX_IN / 2];
++    __shared__ float sd[MAX_IN / 32];
++    const SlotPtrs at = slot_ptrs(slots, int(blockIdx.y));
++    const block_q8_1* x = (const block_q8_1*) at.x;
++    const int nq = n_in / 32;
++    for (int i = (int) threadIdx.x; i < nq * 8; i += THREADS) {
++        const unsigned w = (unsigned) reinterpret_cast<const int*>(x[i >> 3].qs)[i & 7];
++        sx[2 * i] = sext2(w, 0x9180u);
++        sx[2 * i + 1] = sext2(w, 0xB3A2u);
++    }
++    for (int b = (int) threadIdx.x; b < nq; b += THREADS) sd[b] = __low2float(x[b].ds);
++    __syncthreads();
++
++    const int lane = (int) threadIdx.x & 31, warp = (int) threadIdx.x >> 5;
++    const int sub = lane & (LPR - 1);
++    const int row = (int) blockIdx.x * RPB + warp * RPW + lane / LPR;
++    const uint8_t* wr = (const uint8_t*) at.w + (size_t) min(row, n_out - 1) * row_bytes;   // clamped: no branch
++    const bool odd = sub & 1;   // b = sub + 8j: the same parity every pass
++    const unsigned sel = odd ? 0x7654u : 0x5432u;
++    float acc = 0.0f;
++#pragma unroll 2
++    for (int b = sub; b < nq; b += LPR) {
++        const uint32_t* wp = reinterpret_cast<const uint32_t*>(wr + ((size_t) b * 34 & ~(size_t) 3));
++        uint32_t w[9];
++#pragma unroll
++        for (int i = 0; i < 9; ++i) w[i] = __ldg(wp + i);
++        const float dw = __half2float(__ushort_as_half((unsigned short) (odd ? w[0] >> 16 : w[0] & 0xffffu)));
++        const int4* xp = reinterpret_cast<const int4*>(sx + 16 * b);
++        int sumi = 0;
++#pragma unroll
++        for (int i = 0; i < 8; i += 2) {
++            const unsigned q0 = __byte_perm(w[i], w[i + 1], sel), q1 = __byte_perm(w[i + 1], w[i + 2], sel);
++            const int4 xv = xp[i / 2];   // values 8(i/2) .. 8(i/2)+7 as four pairs
++            sumi = dot2_s16(sext2(q0, 0x9180u), xv.x, sumi);
++            sumi = dot2_s16(sext2(q0, 0xB3A2u), xv.y, sumi);
++            sumi = dot2_s16(sext2(q1, 0x9180u), xv.z, sumi);
++            sumi = dot2_s16(sext2(q1, 0xB3A2u), xv.w, sumi);
++        }
++        acc += dw * sd[b] * (float) sumi;
++    }
++#pragma unroll
++    for (int o = LPR / 2; o > 0; o >>= 1) acc += __shfl_xor_sync(0xffffffffu, acc, o);
++    if (sub == 0 && row < n_out) at.y[row] = acc;
++}
++
++inline bool q8_on() {   // opt-in: on the P100 it took 231 us where the native kernel takes 137 (gate+up, 8 slots)
++    static const bool v = [] {
++        const char* e = std::getenv("STRATA_Q8_0_SM60");
++        return e && e[0] == '1';
++    }();
++    return v;
++}
++
++// n_in / 32 even: a row's last block is odd, so no lane reads a word past it
++inline bool q8_takes(int n_in) { return n_in % 64 == 0 && n_in >= 64 && n_in <= MAX_IN; }
++
++template <typename S>
++void q8_launch(const S& slots, int count, int n_in, int n_out, cudaStream_t s) {
++    const dim3 grid((unsigned) ((n_out + RPB - 1) / RPB), (unsigned) count);
++    q8_0_slots_kernel<S><<<grid, THREADS, 0, s>>>(slots, (size_t) (n_in / 32) * 34, n_in, n_out);
++}
++
++}  // namespace nvfp4sm60
+diff --git a/src/poly/engine.cpp b/src/poly/engine.cpp
+index 7637d1a..75ea690 100644
+--- a/src/poly/engine.cpp
++++ b/src/poly/engine.cpp
+@@ -14,6 +14,7 @@
+ #include "qwen35.hpp"
+ #include "runtime.hpp"
+ #include "strata/poly/kernels.hpp"
++#include "strata/poly/kernels_p100.hpp"
+ #if defined(STRATA_GPU_METAL)
+ #include "strata/core/conversation_memory.hpp"
+ #include "strata/gpu/metal.hpp"
+@@ -1827,13 +1828,16 @@ Dev Engine::upload_as(const TensorInfo* t, const std::string& name, int64_t n_in
+                                 (want == kAnyMat && kernels::native_mmvq_supported((int) t->type)));
+     const uint32_t type = as_is ? t->type : want == kF32 ? kTypeF32 : kTypeBF16;
+     const size_t out = as_is ? bytes : count * (type == kTypeF32 ? sizeof(float) : sizeof(uint16_t));
+-    if (type == kTypeBF16) bf16_max_ = std::max(bf16_max_, count);
+-    const Dev d{dense_ ? dense_ + dense_at_ : nullptr, type, (int) n_in, (int) n_out};
++    // Inkling2-P100: a Q8_0 matrix goes in as Q8R (p100::q8r_repack after the copy: the same bytes)
++    const bool q8r = as_is && q8r_ && want == kAnyMat && t->type == GGML_TYPE_Q8_0 && p100::q8r_takes((int) n_in);
++    if ((type == kTypeBF16 || q8r) && count <= kWfMaxValues) bf16_max_ = std::max(bf16_max_, count);
++    const Dev d{dense_ ? dense_ + dense_at_ : nullptr, q8r ? kTypeQ8R : type, (int) n_in, (int) n_out};
+     dense_at_ += pad(out) + kTail;
+     if (!dense_) return d;
+     if (dense_at_ > dense_bytes_) throw std::logic_error("the dense arena is too small for " + t->name);
+     if (as_is) {
+         h2d(d.p, home(*t).data(*t), bytes);
++        if (q8r) p100::q8r_repack(d.p, (int) n_in, (int) n_out, st_);
+ #if defined(STRATA_GPU_METAL)
+         if (opt_.metal_balanced) drop_file_pages(home(*t).data(*t), bytes);
+ #endif
+@@ -3610,6 +3614,22 @@ ExpertScales Engine::expert_scales(const Layer& L, const int32_t* ids) const {
+ }
+ 
+ void Engine::lin_raw(const Dev& w, const float* x, float* y, int n, const void* xq, int rows_per_x) {
++    if (w.type == kTypeQ8R) {   // Inkling2-P100: a Q8_0 matrix repacked for the Pascal kernels
++        if (rows_per_x && rows_per_x != w.n_out) throw std::logic_error("a Q8R matrix takes one input a token");
++        if (n >= kStageRows && wf_ && (size_t) w.n_in * (size_t) w.n_out <= bf16_max_) {
++            p100::q8r_to_f32(w.p, wf_, w.n_in, w.n_out, st_);   // a prompt batch: one matrix product
++            return gemm_f32(blas_, wf_, x, y, w.n_in, w.n_out, w.n_out, n);
++        }
++        if (!xq) {
++            kernels::native_quantize_q8_1(x, q8_, w.n_in * n, 1, st_);
++            xq = q8_;
++        }
++        const size_t token = kernels::native_q8_1_bytes(w.n_in);
++        for (int at = 0; at < n; at += 8)
++            p100::q8r_gemv(w.p, (const uint8_t*) xq + (size_t) at * token, y + (size_t) at * w.n_out, w.n_in, w.n_out,
++                           std::min(8, n - at), st_);
++        return;
++    }
+     if (w.type == kTypeF32 || w.type == kTypeBF16) {
+         const int per = rows_per_x ? rows_per_x : w.n_out;
+         const size_t count = (size_t) w.n_in * w.n_out;
+diff --git a/src/poly/engine.hpp b/src/poly/engine.hpp
+index 7935852..64baed5 100644
+--- a/src/poly/engine.hpp
++++ b/src/poly/engine.hpp
+@@ -867,6 +867,7 @@ protected:
+     float *r_ = nullptr, *cur_ = nullptr, *xn_ = nullptr, *ao_ = nullptr, *fo_ = nullptr;
+     float* wf_ = nullptr;      ///< the largest BF16 matrix as floats: lin() multiplies a prompt batch by cuBLAS
+     size_t bf16_max_ = 0;      ///< that matrix's values
++    bool q8r_ = false;         ///< Q8_0 dense matrices go to VRAM as Q8R (an architecture that takes it sets this)
+     float *g_ = nullptr, *u_ = nullptr, *h_ = nullptr, *d_ = nullptr, *rl_ = nullptr,
+           *logits_ = nullptr;
+     void *xq_ = nullptr, *q8_ = nullptr;
+diff --git a/src/poly/inkling2.cpp b/src/poly/inkling2.cpp
+index f92ca58..cded3b6 100644
+--- a/src/poly/inkling2.cpp
++++ b/src/poly/inkling2.cpp
+@@ -6,6 +6,7 @@
+ #include "ggml.h"
+ #include "runtime.hpp"
+ #include "strata/kernels/native_mmvq.hpp"
++#include "strata/poly/kernels_p100.hpp"
+ #include "strata/poly/kernels.hpp"
+ 
+ #include <cuda_runtime.h>
+@@ -64,6 +65,7 @@ void Inkling2::begin_pass() {
+ }
+ 
+ void Inkling2::load_geometry() {
++    q8r_ = p100::q8r_on();   // Inkling2-P100: Q8_0 dense matrices (requant_p100.py attn) as Q8R on a P100
+     std::unique_ptr<Shards> other = std::move(dg_);
+     const MetaValue* arch = gg_->get("general.architecture");
+     root_layout_ = arch && arch->s == "inkling2";
+@@ -285,7 +287,11 @@ void Inkling2::load_layer(int il) {
+             total_out += n_out;
+             total_bytes += b;
+         }
+-        if (type == kTypeBF16) bf16_max_ = std::max(bf16_max_, (size_t) n_in * (size_t) total_out);
++        const size_t count = (size_t) n_in * (size_t) total_out;
++        // Inkling2-P100: Q8_0 parts go in as Q8R (repacked together once they are all in: a row stays a row)
++        const bool q8r = q8r_ && type == GGML_TYPE_Q8_0 && p100::q8r_takes((int) n_in);
++        if ((type == kTypeBF16 || q8r) && count <= kWfMaxValues) bf16_max_ = std::max(bf16_max_, count);
++        if (q8r) type = kTypeQ8R;
+         fused = Dev{dense_ ? dense_ + dense_at_ : nullptr, type, (int) n_in, (int) total_out, 1.f};
+         dense_at_ += pad(total_bytes) + kTail;
+         if (dense_ && dense_at_ > dense_bytes_)
+@@ -303,6 +309,7 @@ void Inkling2::load_layer(int il) {
+             }
+             off += bytes[idx];
+         }
++        if (dense_ && q8r) p100::q8r_repack(fused.p, (int) n_in, (int) total_out, st_);
+     };
+ 
+     L.fixed = true;
+@@ -1098,17 +1105,31 @@ void Inkling2::attn(const Step& st, Block& B, SlotCache& sc, int64_t pos, int n)
+     }
+ 
+     // 4. L2 clip + global tau(pos) on Q & R, L2 clip on K, parameterless RMSNorm on V
+-    inkling_l2_clip(qraw_p, fp(B.attn_q_clip), q_, head_dim_, n_head_, qk_clip_, pos, !B.swa, (float) log_floor_,
+-                    log_alpha_, n, at, st_);
+-    inkling_l2_clip(k_, nullptr, k_, head_dim_, n_kv_, qk_clip_, pos, false, (float) log_floor_, 0.f, n, nullptr,
+-                    st_);
+-    rms_norm(v_, nullptr, v_, head_dim_, n * n_kv_, rms_eps_, st_);
+-    inkling_l2_clip(r_raw_p, fp(B.attn_rel_clip), r_cur_, n_rel_, n_head_, rel_clip_, pos, !B.swa, (float) log_floor_,
+-                    log_alpha_, n, at, st_);
+-
+     // 5. Store K and V into slot cache
+-    store(k_, sc, pos, n, false);
+-    store(v_, sc, pos, n, true);
++    // Inkling2-P100: a recorded decode step over a q8_0 cache does both in one launch (the same bits)
++    if (n == 1 && recording_ && opt_.kv_format == KvFmt::kQ8_0 && head_dim_ == 128 && n_rel_ <= 128 &&
++        inkling_qkvr_store_on()) {
++        InklingQkvr a{};
++        a.qraw = qraw_p; a.qscale = fp(B.attn_q_clip); a.q = q_; a.n_head = n_head_;
++        a.rraw = r_raw_p; a.rscale = fp(B.attn_rel_clip); a.r = r_cur_; a.n_rel = n_rel_;
++        a.k = k_; a.v = v_; a.n_kv = n_kv_;
++        a.qk_clip = qk_clip_; a.rel_clip = rel_clip_; a.is_global = !B.swa;
++        a.log_floor = (float) log_floor_; a.log_alpha = log_alpha_;
++        a.at = at; a.pos = (long long) pos;
++        a.k_codes = sc.k_codes; a.k_scales = sc.k_scales; a.v_codes = sc.v_codes; a.v_scales = sc.v_scales;
++        a.at_store = at_; a.ring = sc.swa ? ring_ : 0; a.eps = rms_eps_;
++        inkling_qkvr_store(a, st_);
++    } else {
++        inkling_l2_clip(qraw_p, fp(B.attn_q_clip), q_, head_dim_, n_head_, qk_clip_, pos, !B.swa,
++                        (float) log_floor_, log_alpha_, n, at, st_);
++        inkling_l2_clip(k_, nullptr, k_, head_dim_, n_kv_, qk_clip_, pos, false, (float) log_floor_, 0.f, n,
++                        nullptr, st_);
++        rms_norm(v_, nullptr, v_, head_dim_, n * n_kv_, rms_eps_, st_);
++        inkling_l2_clip(r_raw_p, fp(B.attn_rel_clip), r_cur_, n_rel_, n_head_, rel_clip_, pos, !B.swa,
++                        (float) log_floor_, log_alpha_, n, at, st_);
++        store(k_, sc, pos, n, false);
++        store(v_, sc, pos, n, true);
++    }
+ 
+     // 6. Relative-bias attention + virtual zero sink
+     const float scale = 1.f / std::sqrt((float) head_dim_);
+@@ -1134,12 +1155,24 @@ void Inkling2::attn(const Step& st, Block& B, SlotCache& sc, int64_t pos, int n)
+         inkling_dequant_kv_span(lo_all, (int) keys_all_64, kv_width, ring, kq, vq, kq4, vq4, kw, vw, st_);
+     }
+     const int c_step = n >= kStageRows ? chunk_batch_ : chunk_dec_;
++    // Inkling2-P100: a decode step over a q8_0 cache takes inkling_attend_q8 (the bias computed in place, no table)
++    const bool q8_dec = n < kStageRows && inkling_attend_q8_on() && kq.codes && vq.codes && head_dim_ == 128 &&
++                        n_head_ == 3 * n_kv_ && n_rel_ == 16;
++    const int n_splits_max = std::clamp((opt_.max_context + 511) / 512, 1, 64);   // score_'s splits (assign_scratch)
+     for (int first = 0; first < n; first += c_step) {
+         const int c = std::min(c_step, n - first);
+         const float* r_sub = r_cur_ + (size_t) first * n_head_ * n_rel_;
+         const float* s_sub = sinks_p + (size_t) first * n_head_;
+         const float* q_sub = q_ + (size_t) first * n_head_ * head_dim_;
+         float* att_sub = att_ + (size_t) first * n_head_ * head_dim_;
++        if (q8_dec) {
++            const long long* at_sub = at ? at + 2 * first : nullptr;
++            const int rm = !at ? 0 : B.swa ? std::min(window_ + n - 1, opt_.max_context) : room(n);
++            if (inkling_attend_q8(q_sub, kq, vq, r_sub, fp(B.attn_rel_bias), n_rel_, s_sub, n_extent, pos + first, c,
++                                  score_, n_splits_max, att_sub, head_dim_, n_head_, n_kv_, scale, st_, window, ring,
++                                  at_sub, rm))
++                continue;
++        }
+         inkling_rel_table(r_sub, fp(B.attn_rel_bias), s_sub, table_, n_rel_, n_extent, n_head_, c, st_);
+         if (n >= kStageRows) {
+             if (pre_dq) {
+@@ -1164,8 +1197,10 @@ void Inkling2::attn(const Step& st, Block& B, SlotCache& sc, int64_t pos, int n)
+     // 7. Sigmoid gate -> wo -> post-conv4
+     mul_sigmoid(att_, gate_p, n_head_ * head_dim_, n, n_head_ * head_dim_, false, st_);
+     lin(B.wo, att_, cur_, n);
+-    inkling_conv4(cur_, state_ + sc.state_off + off_attn_post_, fp(B.attn_post_conv), nullptr, 0, ao_, n_embd_, n, st_,
+-                  snap_bits_ ? snap_at_ + sc.state_off + off_attn_post_ : nullptr, rec_n_, snap_bits_);
++    // Inkling2-P100: with inkling_conv4_stream_on() the post-conv runs in layer_head, with the stream write
++    if (!inkling_conv4_stream_on())
++        inkling_conv4(cur_, state_ + sc.state_off + off_attn_post_, fp(B.attn_post_conv), nullptr, 0, ao_, n_embd_, n,
++                      st_, snap_bits_ ? snap_at_ + sc.state_off + off_attn_post_ : nullptr, rec_n_, snap_bits_);
+ }
+ 
+ void Inkling2::layer_head(Layer& L, int slot, int n) {
+@@ -1185,16 +1220,23 @@ void Inkling2::layer_head(Layer& L, int slot, int n) {
+     }
+ 
+     attn(st, B, sc, pos_, n);
+-    dbg("attn", slot, ao_, n_embd_);
+ 
+     // Block AttnRes update: at ip % block_size_ == 0 push inpSA (stream 0) and replace stream 0 = ao_ (no add).
+     if (ip == 12) inkling_copy_stream(r_, ns_all, 3, 0, n_embd_, n, st_);
+     else if (ip == core_end_) inkling_copy_stream(r_, ns_all, 4, 0, n_embd_, n, st_);
+ 
+-    if (ip % block_size_ == 0) {
+-        inkling_write_stream(ao_, r_, ns_all, 0, n_embd_, n, st_);
++    if (inkling_conv4_stream_on()) {   // Inkling2-P100: attention's post-conv and the stream write in one launch
++        inkling_conv4_stream(cur_, state_ + sc.state_off + off_attn_post_, fp(B.attn_post_conv), ao_, n_embd_, n, st_,
++                             snap_bits_ ? snap_at_ + sc.state_off + off_attn_post_ : nullptr, rec_n_, snap_bits_, r_,
++                             ns_all, 0, ip % block_size_ != 0);
++        dbg("attn", slot, ao_, n_embd_);
+     } else {
+-        inkling_add_to_stream(nullptr, ao_, r_, ns_all, 0, n_embd_, n, st_);
++        dbg("attn", slot, ao_, n_embd_);
++        if (ip % block_size_ == 0) {
++            inkling_write_stream(ao_, r_, ns_all, 0, n_embd_, n, st_);
++        } else {
++            inkling_add_to_stream(nullptr, ao_, r_, ns_all, 0, n_embd_, n, st_);
++        }
+     }
+ 
+     // FFN Block AttnRes mix + optional loop control + ffn_norm -> xn_, xq_
+@@ -1221,9 +1263,15 @@ void Inkling2::layer_tail(Layer&, int slot, int n) {
+     SlotCache& sc = slots_[(size_t) slot];
+ 
+     const int ns_all = streams();
+-    inkling_conv4(fo_, state_ + sc.state_off + off_ffn_post_, fp(B.ffn_post_conv), nullptr, 0, cur_, n_embd_, n, st_,
+-                  snap_bits_ ? snap_at_ + sc.state_off + off_ffn_post_ : nullptr, rec_n_, snap_bits_);
+-    inkling_add_to_stream(nullptr, cur_, r_, ns_all, 0, n_embd_, n, st_);
++    if (inkling_conv4_stream_on()) {   // Inkling2-P100: the post-conv and the stream add in one launch
++        inkling_conv4_stream(fo_, state_ + sc.state_off + off_ffn_post_, fp(B.ffn_post_conv), cur_, n_embd_, n, st_,
++                             snap_bits_ ? snap_at_ + sc.state_off + off_ffn_post_ : nullptr, rec_n_, snap_bits_, r_,
++                             ns_all, 0, true);
++    } else {
++        inkling_conv4(fo_, state_ + sc.state_off + off_ffn_post_, fp(B.ffn_post_conv), nullptr, 0, cur_, n_embd_, n,
++                      st_, snap_bits_ ? snap_at_ + sc.state_off + off_ffn_post_ : nullptr, rec_n_, snap_bits_);
++        inkling_add_to_stream(nullptr, cur_, r_, ns_all, 0, n_embd_, n, st_);
++    }
+ 
+     if (ip == core_start_ - 1) {
+         inkling_copy_stream(r_, ns_all, 2, 0, n_embd_, n, st_);
+@@ -1291,7 +1339,9 @@ bool Inkling2::route_card(int il, int n, int32_t* ids, float* w) {
+ }
+ 
+ void Inkling2::moe_shared(const Layer&, int, int n) {
+-    ck(cudaMemsetAsync(fo_, 0, (size_t) n * n_embd_ * sizeof(float), cs(st_)), "experts");
++    // Inkling2-P100: a kernel, not a memset node (which waited for the copy engine behind the expert uploads)
++    if (p100::on()) p100::zero_f32(fo_, (size_t) n * n_embd_, st_);
++    else ck(cudaMemsetAsync(fo_, 0, (size_t) n * n_embd_ * sizeof(float), cs(st_)), "experts");
+ }
+ 
+ void Inkling2::load_drafter() {
+diff --git a/src/poly/kernels.cu b/src/poly/kernels.cu
+index 4f312c6..23cd43f 100644
+--- a/src/poly/kernels.cu
++++ b/src/poly/kernels.cu
+@@ -1,6 +1,7 @@
+ // src/poly/kernels.cu - see the header.  The reference for every formula is llama.cpp's graph of the model and the
+ // ggml ops it builds.  Where a kernel takes several tokens, blockIdx.y is the token unless it says otherwise.
+ #include "strata/poly/kernels.hpp"
++#include "strata/poly/kernels_p100.hpp"
+ #include "strata/kernels/dp4a.hpp"
+ #ifdef STRATA_POLY_GDN_MMA
+ #include "gdn_mma.hpp"
+@@ -2672,11 +2673,13 @@ void blas_destroy(void* blas) {
+ }
+ 
+ void gemv_f32(const float* w, const float* x, float* y, int n_in, int n_out, int rows_per_x, int rows, void* stream) {
++    if (p100::gemv_f32(w, x, y, n_in, n_out, rows_per_x, rows, stream)) return;   // Inkling2-P100 port
+     gemv(w, x, y, n_in, n_out, rows_per_x, rows, stream);
+ }
+ 
+ void gemv_bf16(const uint16_t* w, const float* x, float* y, int n_in, int n_out, int rows_per_x, int rows,
+                void* stream) {
++    if (p100::gemv_bf16(w, x, y, n_in, n_out, rows_per_x, rows, stream)) return;   // Inkling2-P100 port
+     gemv(w, x, y, n_in, n_out, rows_per_x, rows, stream);
+ }
+ 
+@@ -2887,13 +2890,36 @@ void store_q8(const float* x, int8_t* codes, uint16_t* scales, int n, int64_t po
+                                                             (half*) scales + (size_t) pos * nb, n, rows, nb);
+ }
+ 
++// Inkling2-P100 port: store_q8_at_kernel had a thread a block of 32 values, its 32 loads and 32 stores in turn - a
++// KV head's 1,024 values were 32 threads (7 us on a P100, 96 a token).  Here a warp takes a block, a value a lane:
++// the same amax (a max), d, rounding and clamp, so the same bytes.
++__global__ void store_q8_at_warp_kernel(const float* __restrict__ x, int8_t* __restrict__ codes,
++                                        half* __restrict__ scales, int n, int rows, int nb,
++                                        const long long* __restrict__ at, int ring) {
++    const int gb = (int) ((blockIdx.x * (size_t) blockDim.x + threadIdx.x) >> 5), lane = threadIdx.x & 31;
++    if (gb >= nb * rows) return;
++    const int trow = gb / nb, blk = gb % nb;
++    const long long row = ring > 0 ? (*at + trow) % ring : *at + trow;
++    const float v = x[(size_t) trow * n + blk * 32 + lane];
++    float amax = fabsf(v);
++#pragma unroll
++    for (int o = 16; o > 0; o >>= 1) amax = fmaxf(amax, __shfl_xor_sync(0xffffffffu, amax, o));
++    const float d = amax / 127.0f;
++    const float id = d > 0.f ? 1.0f / d : 0.0f;
++    if (lane == 0) scales[(size_t) row * nb + blk] = __float2half(d);
++    float q = rintf(v * id);
++    q = fminf(fmaxf(q, -127.0f), 127.0f);
++    codes[(size_t) row * n + blk * 32 + lane] = (int8_t) q;
++}
++
+ void store_q8_at(const float* x, int8_t* codes, uint16_t* scales, int n, const long long* at, int rows, int ring,
+                  void* stream) {
+     if ((n & 31) != 0) throw std::invalid_argument("store_q8_at: n is not a multiple of 32");
+     const int nb = n >> 5;
+     const size_t all = (size_t) nb * rows;
+     if (!all) return;
+-    store_q8_at_kernel<<<grid(all, 256), 256, 0, cs(stream)>>>(x, codes, (half*) scales, n, rows, nb, at, ring);
++    store_q8_at_warp_kernel<<<grid(all * 32, 256), 256, 0, cs(stream)>>>(x, codes, (half*) scales, n, rows, nb, at,
++                                                                          ring);
+ }
+ 
+ void dsa_attend(void* blas, const float* q, const uint16_t* cache, const int32_t* sel, int sel_stride, int top_rows,
+diff --git a/src/poly/kernels_inkling2.cu b/src/poly/kernels_inkling2.cu
+index e1e6c24..1e2391b 100644
+--- a/src/poly/kernels_inkling2.cu
++++ b/src/poly/kernels_inkling2.cu
+@@ -13,6 +13,7 @@
+ #include <cmath>
+ #include <cstddef>
+ #include <cstdint>
++#include <cstdlib>
+ #include <stdexcept>
+ #include <string>
+ 
+@@ -60,6 +61,26 @@ __device__ __forceinline__ float block_sum(float x, float* part) {
+     return s;
+ }
+ 
++// N block_sums at once: every value's warp_sum, then its parts added in order - each value's result is bitwise
++// block_sum's, with one pair of barriers for all of them (part: N * blockDim.x / 32 floats)
++template <int N>
++__device__ __forceinline__ void block_sum_n(float (&x)[N], float* part) {
++    const int nw = int(blockDim.x) / WARP;
++#pragma unroll
++    for (int j = 0; j < N; ++j) {
++        const float w = warp_sum(x[j]);
++        if ((threadIdx.x & 31) == 0) part[j * nw + (threadIdx.x >> 5)] = w;
++    }
++    __syncthreads();
++#pragma unroll
++    for (int j = 0; j < N; ++j) {
++        float s = 0.0f;
++        for (int k = 0; k < nw; ++k) s += part[j * nw + k];
++        x[j] = s;
++    }
++    __syncthreads();
++}
++
+ __device__ __forceinline__ float block_max(float x, float* part) {
+     x = warp_max(x);
+     if ((threadIdx.x & 31) == 0) part[threadIdx.x >> 5] = x;
+@@ -154,6 +175,228 @@ __global__ void inkling_mix_kernel(const float* __restrict__ r, int streams, Mix
+     }
+ }
+ 
++// Inkling2-P100 port: inkling_mix_kernel in two launches over many blocks.  The kernel above is one block a token,
++// and a decode step is one token, so a mix ran on one of the card's SMs, its loads one after another: 66 us on a
++// P100, 120 mixes a token (7.9 ms of a token's ~40).  Here (1) a block a (token, slot) computes the slot's RMS and
++// query logits - the same per-thread sums over the same 256-thread striding (every load issued up front) and the
++// same block_sum, so the same bits - and (2) a block a 256 values of a token's output reads them, recomputes the
++// token's softmax (one thread, the same code) and mixes its values.  Bitwise the one-block kernel's output.
++// (A one-launch form, every block computing every slot's sums, unrolled into ~24K instructions and was slower.)
++// STRATA_INKLING_MIX1=1 keeps the one-block kernel.
++constexpr int kMixT = 256, kMixIt = 16;   // n_embd up to kMixT * kMixIt
++constexpr int kMixMaxRows = 4096;         // tokens a launch pair: their sums live in a static buffer (graph-safe)
++__device__ float g_mix_stats[kMixMaxRows * 6 * 5];   // [token][slot]: inv_rms, then n_queries logits
++
++__global__ void __launch_bounds__(kMixT) inkling_mix_stats_kernel(const float* __restrict__ r, int streams,
++                                                                  MixSlots slots, const float* __restrict__ query,
++                                                                  int n_queries, int n_embd, float eps, int t0) {
++    __shared__ float part[8];
++    const int k = blockIdx.x, t = blockIdx.y;
++    const float* src = r + (size_t(t0 + t) * streams + size_t(slots.s[k])) * n_embd;
++    // every load made, at an index clamped into the row (so none is a branch and all of them are in flight
++    // together), and the values past the row dropped after
++    float v[kMixIt];
++#pragma unroll
++    for (int it = 0; it < kMixIt; ++it) v[it] = src[min((int) threadIdx.x + it * kMixT, n_embd - 1)];
++    float sq = 0.0f;
++#pragma unroll
++    for (int it = 0; it < kMixIt; ++it)
++        if (threadIdx.x + it * kMixT < n_embd) sq += v[it] * v[it];
++    const float inv = rsqrtf(block_sum(sq, part) / (float) n_embd + eps);
++    float* st = g_mix_stats + (size_t(t) * 6 + k) * 5;
++    if (threadIdx.x == 0) st[0] = inv;
++    const float score_scale = rsqrtf((float) n_embd);
++    for (int q = 0; q < n_queries; ++q) {
++        const float* qr = query + size_t(q) * n_embd;
++        float qv[kMixIt];
++#pragma unroll
++        for (int it = 0; it < kMixIt; ++it) qv[it] = qr[min((int) threadIdx.x + it * kMixT, n_embd - 1)];
++        float dot = 0.0f;
++#pragma unroll
++        for (int it = 0; it < kMixIt; ++it)
++            if (threadIdx.x + it * kMixT < n_embd) dot += v[it] * qv[it];
++        const float d = block_sum(dot, part);
++        if (threadIdx.x == 0) st[1 + q] = d * inv * score_scale;
++    }
++}
++
++__global__ void __launch_bounds__(kMixT) inkling_mix_apply_kernel(const float* __restrict__ r, int streams,
++                                                                  MixSlots slots, int n_slots, int n_queries,
++                                                                  float* __restrict__ out, int n_embd, int rows,
++                                                                  int t0) {
++    __shared__ float stv[30];
++    __shared__ float inv_rms[6];
++    __shared__ float probs[4][6];
++    const int t = blockIdx.y;
++    if (threadIdx.x < 30) stv[threadIdx.x] = g_mix_stats[size_t(t) * 30 + threadIdx.x];
++    const float* tok_r = r + size_t(t0 + t) * streams * n_embd;
++    const int i = blockIdx.x * blockDim.x + threadIdx.x;
++    float vals[6];
++    const int ic = min(i, n_embd - 1);
++#pragma unroll
++    for (int k = 0; k < 6; ++k) vals[k] = tok_r[size_t(slots.s[min(k, n_slots - 1)]) * n_embd + ic];
++    __syncthreads();
++    if (threadIdx.x < 6 && (int) threadIdx.x < n_slots) inv_rms[threadIdx.x] = stv[threadIdx.x * 5];
++    if ((int) threadIdx.x >= 32 && (int) threadIdx.x < 32 + n_queries) {   // a query a thread, in another warp
++        const int q = threadIdx.x - 32;
++        float logits[6];
++        for (int k = 0; k < n_slots; ++k) logits[k] = stv[k * 5 + 1 + q];
++        float mx = logits[0];
++        for (int k = 1; k < n_slots; ++k) mx = fmaxf(mx, logits[k]);
++        float sum = 0.0f;
++        float exps[6];
++        for (int k = 0; k < n_slots; ++k) {
++            exps[k] = expf(logits[k] - mx);
++            sum += exps[k];
++        }
++        const float inv_s = 1.0f / sum;
++        for (int k = 0; k < n_slots; ++k) probs[q][k] = exps[k] * inv_s;
++    }
++    __syncthreads();
++    if (i >= n_embd) return;
++    float acc[4] = {0.0f, 0.0f, 0.0f, 0.0f};
++    for (int k = 0; k < n_slots; ++k) {
++        const float nv = vals[k] * inv_rms[k];
++        for (int q = 0; q < n_queries; ++q) acc[q] += probs[q][k] * nv;
++    }
++    for (int q = 0; q < n_queries; ++q) out[(size_t(q) * rows + t0 + t) * n_embd + i] = acc[q];
++}
++
++// Inkling2-P100 port, mix v3 (the default): the stats pass a block a (token, slot, sum) - the slot's sum of squares
++// or one query's dot - so all of a token's 1 + n_queries sums run at once instead of one after another in a block
++// (each sum: the same per-thread striding and the same block_sum, so the same bits); the last of a token's blocks
++// to finish (a fence and a counter) turns them into the token's inv_rms and softmax weights (the same code), and
++// the apply pass only reads those and mixes. Bitwise the kernels above. STRATA_INKLING_MIX2=1 keeps the two above.
++__device__ float g_mix_raw[kMixMaxRows * 6 * 5];      // [token][slot][0: sum of squares, 1+q: query q's dot]
++__device__ float g_mix_fin[kMixMaxRows * 32];         // [token]: inv_rms[6], then probs[4][6]
++__device__ unsigned g_mix_count[kMixMaxRows];         // blocks of a token done (back to 0 by the last one)
++
++// APPLY (mix v4): the last block of a token also does inkling_mix3_apply_kernel's mix, with the same operations in
++// the same order, so one launch instead of two and the same bits.  Slower on the P100 (one block does the whole mix:
++// 13.6 vs 10.4 us, decode 50.8 vs 51.6 tok/s), so only with STRATA_INKLING_MIX4=1.
++template <int IT, bool APPLY>
++__global__ void __launch_bounds__(kMixT) inkling_mix3_stats_kernel(const float* __restrict__ r, int streams,
++                                                                   MixSlots slots, int n_slots,
++                                                                   const float* __restrict__ query, int n_queries,
++                                                                   int n_embd, float eps, int t0,
++                                                                   float* __restrict__ out, int rows) {
++    __shared__ float part[8];
++    __shared__ bool last;
++    const int k = blockIdx.x, j = blockIdx.y, t = blockIdx.z;
++    const float* src = r + (size_t(t0 + t) * streams + size_t(slots.s[k])) * n_embd;
++    const float* qr = query + size_t(j > 0 ? j - 1 : 0) * n_embd;
++    float v[IT], w[IT];
++#pragma unroll
++    for (int it = 0; it < IT; ++it) v[it] = src[min((int) threadIdx.x + it * kMixT, n_embd - 1)];
++    if (j > 0) {
++#pragma unroll
++        for (int it = 0; it < IT; ++it) w[it] = qr[min((int) threadIdx.x + it * kMixT, n_embd - 1)];
++    } else {
++#pragma unroll
++        for (int it = 0; it < IT; ++it) w[it] = v[it];
++    }
++    float acc = 0.0f;
++#pragma unroll
++    for (int it = 0; it < IT; ++it)
++        if (threadIdx.x + it * kMixT < n_embd) acc += v[it] * w[it];
++    const float sum = block_sum(acc, part);
++    if (threadIdx.x == 0) {
++        g_mix_raw[(size_t(t) * 6 + k) * 5 + j] = sum;
++        __threadfence();
++        const unsigned total = unsigned(n_slots * (1 + n_queries));
++        const unsigned done = atomicAdd(&g_mix_count[t], 1u);
++        last = done == total - 1;
++        if (last) g_mix_count[t] = 0;
++    }
++    __syncthreads();
++    if (!last) return;
++    __threadfence();
++    __shared__ float inv_rms[6];
++    __shared__ float sprob[4][6];
++    const volatile float* raw = g_mix_raw + size_t(t) * 30;
++    float* fin = g_mix_fin + size_t(t) * 32;
++    if ((int) threadIdx.x < n_slots) {
++        const float inv = rsqrtf(raw[threadIdx.x * 5] / (float) n_embd + eps);
++        inv_rms[threadIdx.x] = inv;
++        fin[threadIdx.x] = inv;
++    }
++    __syncthreads();
++    if ((int) threadIdx.x >= 32 && (int) threadIdx.x < 32 + n_queries) {   // a query a thread
++        const int q = threadIdx.x - 32;
++        const float score_scale = rsqrtf((float) n_embd);
++        float logits[6];
++        for (int kk = 0; kk < n_slots; ++kk) logits[kk] = raw[kk * 5 + 1 + q] * inv_rms[kk] * score_scale;
++        float mx = logits[0];
++        for (int kk = 1; kk < n_slots; ++kk) mx = fmaxf(mx, logits[kk]);
++        float s = 0.0f;
++        float exps[6];
++        for (int kk = 0; kk < n_slots; ++kk) {
++            exps[kk] = expf(logits[kk] - mx);
++            s += exps[kk];
++        }
++        const float inv_s = 1.0f / s;
++        for (int kk = 0; kk < n_slots; ++kk) {
++            fin[6 + q * 6 + kk] = exps[kk] * inv_s;
++            if (APPLY) sprob[q][kk] = exps[kk] * inv_s;
++        }
++    }
++    if (!APPLY) return;
++    __syncthreads();
++    const float* tok_r = r + size_t(t0 + t) * streams * n_embd;
++    for (int i = threadIdx.x; i < n_embd; i += kMixT) {
++        float vals[6];
++#pragma unroll
++        for (int kk = 0; kk < 6; ++kk) vals[kk] = tok_r[size_t(slots.s[min(kk, n_slots - 1)]) * n_embd + i];
++        float a[4] = {0.0f, 0.0f, 0.0f, 0.0f};
++#pragma unroll
++        for (int kk = 0; kk < 6; ++kk) {
++            if (kk >= n_slots) break;
++            const float nv = vals[kk] * inv_rms[kk];
++#pragma unroll
++            for (int q = 0; q < 4; ++q)
++                if (q < n_queries) a[q] += sprob[q][kk] * nv;
++        }
++#pragma unroll
++        for (int q = 0; q < 4; ++q)
++            if (q < n_queries) out[(size_t(q) * rows + t0 + t) * n_embd + i] = a[q];
++    }
++}
++
++__global__ void __launch_bounds__(kMixT) inkling_mix3_apply_kernel(const float* __restrict__ r, int streams,
++                                                                   MixSlots slots, int n_slots, int n_queries,
++                                                                   float* __restrict__ out, int n_embd, int rows,
++                                                                   int t0) {
++    const int t = blockIdx.y;
++    const float* tok_r = r + size_t(t0 + t) * streams * n_embd;
++    const float* fin = g_mix_fin + size_t(t) * 32;
++    const int i = blockIdx.x * blockDim.x + threadIdx.x;
++    const int ic = min(i, n_embd - 1);
++    float vals[6], inv[6], pr[4][6];
++#pragma unroll
++    for (int k = 0; k < 6; ++k) {
++        const int kc = min(k, n_slots - 1);
++        vals[k] = tok_r[size_t(slots.s[kc]) * n_embd + ic];
++        inv[k] = __ldcg(fin + kc);
++    }
++#pragma unroll
++    for (int q = 0; q < 4; ++q)
++#pragma unroll
++        for (int k = 0; k < 6; ++k) pr[q][k] = __ldcg(fin + 6 + min(q, n_queries - 1) * 6 + min(k, n_slots - 1));
++    if (i >= n_embd) return;
++    float acc[4] = {0.0f, 0.0f, 0.0f, 0.0f};
++#pragma unroll
++    for (int k = 0; k < 6; ++k) {
++        if (k >= n_slots) break;
++        const float nv = vals[k] * inv[k];
++#pragma unroll
++        for (int q = 0; q < 4; ++q)
++            if (q < n_queries) acc[q] += pr[q][k] * nv;
++    }
++#pragma unroll
++    for (int q = 0; q < 4; ++q)
++        if (q < n_queries) out[(size_t(q) * rows + t0 + t) * n_embd + i] = acc[q];
++}
++
+ // ---- 3. Cross-pass loop controllers ----
+ 
+ __global__ void inkling_control_prep_kernel(const float* __restrict__ cur, const float* __restrict__ msg,
+@@ -164,7 +407,39 @@ __global__ void inkling_control_prep_kernel(const float* __restrict__ cur, const
+     const float* m_row = msg + size_t(t) * n_embd;
+     float* dst = out_concat + size_t(t) * 2 * n_embd;
+ 
++    // Inkling2-P100 port: the rows loaded once, every load issued up front (n_embd <= 16 * blockDim), and kept for
++    // the writes; the same sums and the same block_sum order (both reduced together)
++    constexpr int kIt = 16;
++    __shared__ float part2[2 * 32];
++    float cvs[kIt], mvs[kIt];
+     float sq_c = 0.0f, sq_m = 0.0f;
++    if (n_embd <= kIt * (int) blockDim.x) {
++#pragma unroll
++        for (int it = 0; it < kIt; ++it) {
++            const int i = min((int) (threadIdx.x + it * blockDim.x), n_embd - 1);   // clamped: no branch
++            cvs[it] = c_row[i];
++            mvs[it] = m_row[i];
++        }
++#pragma unroll
++        for (int it = 0; it < kIt; ++it)
++            if ((int) (threadIdx.x + it * blockDim.x) < n_embd) {
++                sq_c += cvs[it] * cvs[it];
++                sq_m += mvs[it] * mvs[it];
++            }
++        float sums[2] = {sq_c, sq_m};
++        block_sum_n<2>(sums, part2);
++        const float inv_c = rsqrtf(sums[0] / (float) n_embd + eps);
++        const float inv_m = rsqrtf(sums[1] / (float) n_embd + eps);
++#pragma unroll
++        for (int it = 0; it < kIt; ++it) {
++            const int i = threadIdx.x + it * blockDim.x;
++            if (i < n_embd) {
++                dst[i] = cvs[it] * inv_c;
++                dst[n_embd + i] = mvs[it] * inv_m;
++            }
++        }
++        return;
++    }
+     for (int i = threadIdx.x; i < n_embd; i += blockDim.x) {
+         const float cv = c_row[i], mv = m_row[i];
+         sq_c += cv * cv;
+@@ -178,6 +453,33 @@ __global__ void inkling_control_prep_kernel(const float* __restrict__ cur, const
+     }
+ }
+ 
++// Inkling2-P100 port: the two halves in two blocks (blockIdx.y: 0 cur, 1 msg), each one row's loads, its block_sum
++// and its writes - the same per-thread sums and the same block_sum as above, so the same bits, half the work a block.
++// STRATA_INKLING_CPREP1=1 keeps the one-block kernel.
++__global__ void __launch_bounds__(256) inkling_control_prep2_kernel(const float* __restrict__ cur,
++                                                                    const float* __restrict__ msg,
++                                                                    float* __restrict__ out_concat, int n_embd,
++                                                                    float eps) {
++    __shared__ float part[8];
++    constexpr int kIt = 16;
++    const int t = blockIdx.x, h = blockIdx.y;
++    const float* row = (h ? msg : cur) + size_t(t) * n_embd;
++    float* dst = out_concat + size_t(t) * 2 * n_embd + size_t(h) * n_embd;
++    float vs[kIt];
++#pragma unroll
++    for (int it = 0; it < kIt; ++it) vs[it] = row[min((int) (threadIdx.x + it * 256), n_embd - 1)];
++    float sq = 0.0f;
++#pragma unroll
++    for (int it = 0; it < kIt; ++it)
++        if ((int) (threadIdx.x + it * 256) < n_embd) sq += vs[it] * vs[it];
++    const float inv = rsqrtf(block_sum(sq, part) / (float) n_embd + eps);
++#pragma unroll
++    for (int it = 0; it < kIt; ++it) {
++        const int i = threadIdx.x + it * 256;
++        if (i < n_embd) dst[i] = vs[it] * inv;
++    }
++}
++
+ __global__ void inkling_control_apply_kernel(const float* __restrict__ cur, const float* __restrict__ msg,
+                                              const float* __restrict__ gain_raw, const float* __restrict__ forget_raw,
+                                              float* __restrict__ out, int n_embd, int gf_stride) {
+@@ -230,6 +532,42 @@ __global__ void inkling_conv4_walk_kernel(const float* __restrict__ x, float* __
+     st[2] = s2;
+ }
+ 
++// Inkling2-P100 port: inkling_conv4_walk_kernel without the dynamic taps, and its output also written into
++// (add = false) or added to (add = true) stream dst of r, as inkling_write_stream / inkling_add_to_stream do after
++// it: one launch for the two, the same operations, so the same bits.
++__global__ void inkling_conv4_stream_kernel(const float* __restrict__ x, float* __restrict__ state,
++                                            const float* __restrict__ w, float* __restrict__ out, int channels,
++                                            int rows, float* __restrict__ snap, size_t stride, unsigned snaps,
++                                            float* __restrict__ r, int streams, int dst, bool add) {
++    const int c = blockIdx.x * blockDim.x + threadIdx.x;
++    if (c >= channels) return;
++    const float* wc = w + 4 * size_t(c);
++    float* st = state + size_t(c) * 3;
++    float s0 = st[0], s1 = st[1], s2 = st[2];
++    const float scale = rsqrtf(5.0f);
++    for (int row = 0; row < rows; ++row) {
++        const size_t at = size_t(row) * channels + c;
++        const float v = x[at];
++        const float y = s0 * wc[0] + s1 * wc[1] + s2 * wc[2] + v * wc[3];
++        s0 = s1;
++        s1 = s2;
++        s2 = v;
++        const float o = (v + y) * scale;
++        out[at] = o;
++        const size_t di = (size_t(row) * streams + dst) * channels + c;
++        r[di] = add ? (r[di] + o) : o;
++        if (float* m = snap_of(snap, stride, snaps, row)) {
++            m += size_t(c) * 3;
++            m[0] = s0;
++            m[1] = s1;
++            m[2] = s2;
++        }
++    }
++    st[0] = s0;
++    st[1] = s1;
++    st[2] = s2;
++}
++
+ __global__ void inkling_conv4_rows_kernel(const float* __restrict__ x, const float* __restrict__ state,
+                                           const float* __restrict__ w, const float* __restrict__ dyn, int head_dim,
+                                           int n_heads, float* __restrict__ out, int channels) {
+@@ -266,12 +604,19 @@ __global__ void inkling_l2_clip_kernel(const float* __restrict__ x, const float*
+     const int h = blockIdx.x;
+     const int t = blockIdx.y;
+     const size_t base = (size_t(t) * heads + h) * dim;
++    // Inkling2-P100 port: a lane's values (dim <= 128: 4 at most) loaded once, all at once, and kept for the second
++    // pass - the same products and sums as before
++    float vals[4];
+     float sq = 0.0f;
+-    for (int d = threadIdx.x; d < dim; d += WARP) {
+-        float v = x[base + d];
+-        if (scale) v *= scale[size_t(h) * dim + d];
+-        sq += v * v;
++#pragma unroll
++    for (int u = 0; u < 4; ++u) {   // clamped indices: every load made at once
++        const int d = min((int) threadIdx.x + u * WARP, dim - 1);
++        vals[u] = x[base + d];
++        if (scale) vals[u] *= scale[size_t(h) * dim + d];
+     }
++#pragma unroll
++    for (int u = 0; u < 4; ++u)
++        if ((int) threadIdx.x + u * WARP < dim) sq += vals[u] * vals[u];
+     const float norm = sqrtf(warp_sum(sq)) + 1e-6f;
+     float factor = fminf(1.0f, fmaxf(0.0f, threshold / norm));
+     if (is_global) {
+@@ -279,10 +624,114 @@ __global__ void inkling_l2_clip_kernel(const float* __restrict__ x, const float*
+         const float ratio = float(p + 1) / log_floor;
+         if (ratio > 1.0f) factor *= (1.0f + log_alpha * logf(ratio));
+     }
+-    for (int d = threadIdx.x; d < dim; d += WARP) {
+-        float v = x[base + d];
+-        if (scale) v *= scale[size_t(h) * dim + d];
+-        out[base + d] = v * factor;
++#pragma unroll
++    for (int u = 0; u < 4; ++u) {
++        const int d = threadIdx.x + u * WARP;
++        if (d < dim) out[base + d] = vals[u] * factor;
++    }
++}
++
++// Inkling2-P100 port: a decode step's four normalizations and two cache stores in one launch (they were six: L2 clip
++// of Q, of K, RMSNorm of V, L2 clip of R, then K and V into the q8_0 cache).  A 128-thread block takes four heads of
++// Q, K or R (a warp a head, as inkling_l2_clip_kernel) or one head of V (the 128 threads of rms_norm_kernel), and
++// a K or V head goes into the cache from the registers as store_q8_at_warp_kernel does (a warp a 32-value block).
++// The same operations in the same order as those kernels, so the same bits.  One token (decode), head_dim 128.
++__device__ __forceinline__ void l2_head4(const float* __restrict__ x, const float* __restrict__ scale, int dim, int h,
++                                         float threshold, long long p, bool is_global, float log_floor,
++                                         float log_alpha, float (&res)[4]) {
++    const size_t base = size_t(h) * dim;
++    float vals[4];
++    float sq = 0.0f;
++#pragma unroll
++    for (int u = 0; u < 4; ++u) {
++        const int d = min((int) (threadIdx.x & 31) + u * WARP, dim - 1);
++        vals[u] = x[base + d];
++        if (scale) vals[u] *= scale[size_t(h) * dim + d];
++    }
++#pragma unroll
++    for (int u = 0; u < 4; ++u)
++        if ((int) (threadIdx.x & 31) + u * WARP < dim) sq += vals[u] * vals[u];
++    const float norm = sqrtf(warp_sum(sq)) + 1e-6f;
++    float factor = fminf(1.0f, fmaxf(0.0f, threshold / norm));
++    if (is_global) {
++        const float ratio = float(p + 1) / log_floor;
++        if (ratio > 1.0f) factor *= (1.0f + log_alpha * logf(ratio));
++    }
++#pragma unroll
++    for (int u = 0; u < 4; ++u) res[u] = vals[u] * factor;
++}
++
++// one 32-value block of a cache row, a value a lane (store_q8_at_warp_kernel's arithmetic)
++__device__ __forceinline__ void store_q8_lane(float v, int8_t* __restrict__ codes, half* __restrict__ scales,
++                                              long long row, int width, int nb, int blk) {
++    const int lane = threadIdx.x & 31;
++    float amax = fabsf(v);
++#pragma unroll
++    for (int o = 16; o > 0; o >>= 1) amax = fmaxf(amax, __shfl_xor_sync(0xffffffffu, amax, o));
++    const float d = amax / 127.0f;
++    const float id = d > 0.f ? 1.0f / d : 0.0f;
++    if (lane == 0) scales[(size_t) row * nb + blk] = __float2half(d);
++    float q = rintf(v * id);
++    q = fminf(fmaxf(q, -127.0f), 127.0f);
++    codes[(size_t) row * width + blk * 32 + lane] = (int8_t) q;
++}
++
++__global__ void __launch_bounds__(128) inkling_qkvr_store_kernel(InklingQkvr a) {
++    __shared__ float part[4];
++    const int bq = (a.n_head + 3) / 4, bk = (a.n_kv + 3) / 4;
++    int b = blockIdx.x;
++    const int w = threadIdx.x >> 5, lane = threadIdx.x & 31;
++    const long long p = a.at ? a.at[0] : a.pos;
++    const int width = a.n_kv * 128, nb = width / 32;
++    const long long row = a.ring > 0 ? (*a.at_store) % a.ring : *a.at_store;
++    if (b < bq) {   // Q
++        const int h = 4 * b + w;
++        if (h >= a.n_head) return;
++        float res[4];
++        l2_head4(a.qraw, a.qscale, 128, h, a.qk_clip, p, a.is_global, a.log_floor, a.log_alpha, res);
++#pragma unroll
++        for (int u = 0; u < 4; ++u) a.q[size_t(h) * 128 + lane + u * WARP] = res[u];
++        return;
++    }
++    b -= bq;
++    if (b < bk) {   // K: clip, then into the cache
++        const int h = 4 * b + w;
++        if (h >= a.n_kv) return;
++        float res[4];
++        l2_head4(a.k, nullptr, 128, h, a.qk_clip, 0, false, a.log_floor, 0.f, res);
++#pragma unroll
++        for (int u = 0; u < 4; ++u) a.k[size_t(h) * 128 + lane + u * WARP] = res[u];
++#pragma unroll
++        for (int u = 0; u < 4; ++u) store_q8_lane(res[u], a.k_codes, (half*) a.k_scales, row, width, nb, h * 4 + u);
++        return;
++    }
++    b -= bk;
++    if (b < a.n_kv) {   // V: RMSNorm over the head (rms_norm_kernel with 128 threads), then into the cache
++        const int h = b;
++        const float x = a.v[size_t(h) * 128 + threadIdx.x];
++        float ss = x * x;
++        ss = warp_sum(ss);
++        if (lane == 0) part[w] = ss;
++        __syncthreads();
++        float s = 0.0f;
++        for (int k = 0; k < 4; ++k) s += part[k];
++        const float scale = 1.0f / sqrtf(s / float(128) + a.eps);
++        const float y = x * scale;
++        a.v[size_t(h) * 128 + threadIdx.x] = y;
++        store_q8_lane(y, a.v_codes, (half*) a.v_scales, row, width, nb, h * 4 + w);
++        return;
++    }
++    b -= a.n_kv;
++    {   // R
++        const int h = 4 * b + w;
++        if (h >= a.n_head) return;
++        float res[4];
++        l2_head4(a.rraw, a.rscale, a.n_rel, h, a.rel_clip, p, a.is_global, a.log_floor, a.log_alpha, res);
++#pragma unroll
++        for (int u = 0; u < 4; ++u) {
++            const int d = lane + u * WARP;
++            if (d < a.n_rel) a.r[size_t(h) * a.n_rel + d] = res[u];
++        }
+     }
+ }
+ 
+@@ -313,6 +762,37 @@ __global__ void inkling_rel_table_kernel(const float* __restrict__ r_cur, const
+     }
+ }
+ 
++// Inkling2-P100 port: the table of a prompt batch's chunk (64 tokens x 24 heads x 1,024 distances) took 449 us a
++// layer-chunk on a P100 (10% of a long prompt's time): a block a (head, token) read all of rel_bias, 64 KB, through
++// strided 4-byte loads.  Here a block takes 64 distances of one token for every head: those rel_bias rows, the
++// token's r_cur and sinks are staged in shared memory once, and the outputs go out coalesced.  The same products
++// added in the same order, so the same table.  Taken for n_rel == 16 and n_head <= 32.
++constexpr int kRelD = 64;
++__global__ void __launch_bounds__(256) inkling_rel_table2_kernel(const float* __restrict__ r_cur,
++                                                                 const float* __restrict__ rel_bias,
++                                                                 const float* __restrict__ sinks,
++                                                                 float* __restrict__ table, int n_extent, int n_head) {
++    __shared__ float srb[kRelD][17];
++    __shared__ float sr[32][16];
++    __shared__ float ssk[32];
++    const int d0 = blockIdx.x * kRelD, t = blockIdx.y;
++    for (int i = threadIdx.x; i < kRelD * 16; i += blockDim.x) {
++        const int d = i >> 4, k = i & 15;
++        srb[d][k] = d0 + d < n_extent ? rel_bias[size_t(d0 + d) * 16 + k] : 0.0f;
++    }
++    for (int i = threadIdx.x; i < n_head * 16; i += blockDim.x) sr[i >> 4][i & 15] = r_cur[size_t(t) * n_head * 16 + i];
++    if ((int) threadIdx.x < n_head) ssk[threadIdx.x] = sinks[size_t(t) * n_head + threadIdx.x];
++    __syncthreads();
++    for (int o = threadIdx.x; o < n_head * kRelD; o += blockDim.x) {
++        const int h = o / kRelD, d = o - h * kRelD;
++        if (d0 + d >= n_extent) continue;
++        float dot = 0.0f;
++#pragma unroll
++        for (int k = 0; k < 16; ++k) dot += sr[h][k] * srb[d][k];
++        table[(size_t(t) * n_head + h) * n_extent + d0 + d] = dot - ssk[h];
++    }
++}
++
+ // ---- 7. Inkling 2 attention (decode split-K + batch cuBLAS prefill) ----
+ 
+ __device__ __forceinline__ int attn_rows_span(long long p, int window, long long* lo) {
+@@ -634,6 +1114,214 @@ __global__ void inkling_attend_split_gqa_kernel(const float* __restrict__ q, con
+     }
+ }
+ 
++// ---- Inkling2-P100 port: decode attention over a q8_0 KV cache, the relative bias computed in place ----
++// inkling_attend_split_gqa_kernel gave a KV head one block of 4 warps per 512 keys, and a warp took its keys one at a
++// time: a key's K load, dot, three warp sums, bias load, softmax step and V load in a chain, with 8 to 24 blocks on
++// the whole card - 40-70 us a layer at 100 keys on a P100, and the separate bias table another 25 us a layer.  Here:
++//   * keys are split over up to 64 blocks a KV head (at least 16 keys a block), sized on the card from the true span,
++//     so a graph recorded for the room runs any length;
++//   * a block's 4 warps take 16 keys at a time, 8 lanes a key, 16 dims a lane: a key's K and V are one 16-byte load
++//     each per lane, its 3 heads' scores 3 shuffles each;
++//   * the bias of a key at distance d < n_extent is r_cur . rel_bias[d] (16 terms), added in the same shuffles - the
++//     table kernel is not needed;
++//   * the partials have the old kernel's layout; inkling_attend_q8_join_kernel merges them with the zero sink.
++// Float rounding differs from the old kernels (another order of the same sums).  STRATA_INKLING_ATTN_OLD=1: old path.
++constexpr int kA8Threads = 128;
++constexpr int kA8Groups = kA8Threads / 8;   // keys a block takes at once
++constexpr int kA8MinPer = 16;
++
++__device__ __forceinline__ void a8_unpack(const int4 c, float (&f)[16]) {
++    const int w[4] = {c.x, c.y, c.z, c.w};
++#pragma unroll
++    for (int i = 0; i < 4; ++i) {
++        f[4 * i + 0] = (float) (int8_t) (w[i]);
++        f[4 * i + 1] = (float) (int8_t) (w[i] >> 8);
++        f[4 * i + 2] = (float) (int8_t) (w[i] >> 16);
++        f[4 * i + 3] = (float) (int8_t) (w[i] >> 24);
++    }
++}
++
++__global__ void __launch_bounds__(kA8Threads) inkling_attend_q8_kernel(
++    const float* __restrict__ q, Kvq8 kq8, Kvq8 vq8, const float* __restrict__ r_cur,
++    const float* __restrict__ rel_bias, const float* __restrict__ sinks, int n_extent, long long pos,
++    float* __restrict__ partials, int n_splits, int n_head, int kv_heads, float scale, int window, int ring,
++    const long long* __restrict__ at) {
++    constexpr int DIM = 128, PER = 3, NREL = 16;
++    const int s = blockIdx.x, kv_h = blockIdx.y, t = blockIdx.z;
++    const int h0 = kv_h * PER;
++    const long long q_pos = at ? at[2 * t] : pos + t;
++    long long lo;
++    const int total = attn_rows_span(q_pos, window, &lo);
++    const int per = max(kA8MinPer, (total + n_splits - 1) / n_splits);
++    const int k_begin = s * per;
++    const int pstride = DIM + 2;
++    if (k_begin >= total) {   // no keys here: l = 0, which the join skips
++        if (threadIdx.x < PER)
++            partials[((size_t(t) * n_head + h0 + threadIdx.x) * n_splits + s) * pstride + DIM + 1] = 0.0f;
++        return;
++    }
++    const int k_end = min(total, k_begin + per);
++    const int lane = threadIdx.x & 31, warp = threadIdx.x >> 5;
++    const int sub = lane & 7, gid = warp * 4 + (lane >> 3);
++    const unsigned gmask = 0xffu << (lane & ~7);   // this key's 8 lanes
++
++    float qr[PER][16], rr[PER][2], sk[PER], o[PER][16], m[PER], l[PER];
++#pragma unroll
++    for (int p = 0; p < PER; ++p) {
++        const float4* qp = reinterpret_cast<const float4*>(q + (size_t(t) * n_head + h0 + p) * DIM + sub * 16);
++#pragma unroll
++        for (int i = 0; i < 4; ++i) {
++            const float4 v = qp[i];
++            qr[p][4 * i + 0] = v.x * scale;
++            qr[p][4 * i + 1] = v.y * scale;
++            qr[p][4 * i + 2] = v.z * scale;
++            qr[p][4 * i + 3] = v.w * scale;
++        }
++        const float2 r2 = *reinterpret_cast<const float2*>(r_cur + (size_t(t) * n_head + h0 + p) * NREL + 2 * sub);
++        rr[p][0] = r2.x;
++        rr[p][1] = r2.y;
++        sk[p] = sinks[size_t(t) * n_head + h0 + p];
++#pragma unroll
++        for (int i = 0; i < 16; ++i) o[p][i] = 0.0f;
++        m[p] = -INFINITY;
++        l[p] = 0.0f;
++    }
++    const size_t kv_width = size_t(kv_heads) * DIM, kv_swidth = size_t(kv_heads) * (DIM / 32);
++    const size_t c_at = size_t(kv_h) * DIM + size_t(sub) * 16, s_at = size_t(kv_h) * (DIM / 32) + (sub >> 1);
++    for (int base = k_begin; base < k_end; base += kA8Groups) {
++        const int off = base + gid;
++        if (off >= k_end) continue;   // a whole group of 8 lanes leaves together; the shuffles below name only them
++        const long long j = lo + off;
++        const size_t row = size_t(ring > 0 ? j % ring : j);
++        const int4 kc = __ldg(reinterpret_cast<const int4*>(kq8.codes + row * kv_width + c_at));
++        const int4 vc = __ldg(reinterpret_cast<const int4*>(vq8.codes + row * kv_width + c_at));
++        const float ks = __half2float(__ushort_as_half(__ldg(kq8.scales + row * kv_swidth + s_at)));
++        const float vs = __half2float(__ushort_as_half(__ldg(vq8.scales + row * kv_swidth + s_at)));
++        const long long dist = q_pos - j;
++        float2 rb = make_float2(0.0f, 0.0f);
++        if (dist < n_extent) rb = __ldg(reinterpret_cast<const float2*>(rel_bias + size_t(dist) * NREL + 2 * sub));
++        float kf[16];
++        a8_unpack(kc, kf);
++        float part[PER];
++#pragma unroll
++        for (int p = 0; p < PER; ++p) {
++            float d = 0.0f;
++#pragma unroll
++            for (int i = 0; i < 16; ++i) d = fmaf(qr[p][i], kf[i], d);
++            part[p] = d * ks + (rr[p][0] * rb.x + rr[p][1] * rb.y);
++        }
++#pragma unroll
++        for (int x = 4; x > 0; x >>= 1)
++#pragma unroll
++            for (int p = 0; p < PER; ++p) part[p] += __shfl_xor_sync(gmask, part[p], x, 8);
++        float vf[16];
++        a8_unpack(vc, vf);
++#pragma unroll
++        for (int p = 0; p < PER; ++p) {
++            const float sc = part[p] - sk[p];
++            const float mn = fmaxf(m[p], sc);
++            const float a = l[p] > 0.0f ? expf(m[p] - mn) : 0.0f;
++            const float w = expf(sc - mn);
++            const float wv = w * vs;
++#pragma unroll
++            for (int i = 0; i < 16; ++i) o[p][i] = fmaf(o[p][i], a, wv * vf[i]);
++            l[p] = l[p] * a + w;
++            m[p] = mn;
++        }
++    }
++    // the warp's 4 keys' states into one (lanes 0-7 then hold it), then the block's 4 warps through shared memory
++#pragma unroll
++    for (int x = 8; x < 32; x <<= 1) {
++#pragma unroll
++        for (int p = 0; p < PER; ++p) {
++            const float mo = __shfl_xor_sync(0xffffffffu, m[p], x);
++            const float lo2 = __shfl_xor_sync(0xffffffffu, l[p], x);
++            const float mn = fmaxf(m[p], mo);
++            const float a = l[p] > 0.0f ? expf(m[p] - mn) : 0.0f;
++            const float b = lo2 > 0.0f ? expf(mo - mn) : 0.0f;
++#pragma unroll
++            for (int i = 0; i < 16; ++i) {
++                const float oo = __shfl_xor_sync(0xffffffffu, o[p][i], x);
++                o[p][i] = o[p][i] * a + oo * b;
++            }
++            l[p] = l[p] * a + lo2 * b;
++            m[p] = mn;
++        }
++    }
++    constexpr int NW = kA8Threads / 32;
++    __shared__ float sm_o[NW][PER][DIM];
++    __shared__ float sm_m[NW][PER], sm_l[NW][PER];
++    if (lane < 8) {
++#pragma unroll
++        for (int p = 0; p < PER; ++p) {
++#pragma unroll
++            for (int i = 0; i < 16; ++i) sm_o[warp][p][sub * 16 + i] = o[p][i];
++            if (sub == 0) {
++                sm_m[warp][p] = m[p];
++                sm_l[warp][p] = l[p];
++            }
++        }
++    }
++    __syncthreads();
++    for (int idx = threadIdx.x; idx < PER * DIM; idx += kA8Threads) {
++        const int p = idx / DIM, d = idx - p * DIM;
++        float mb = -INFINITY;
++        for (int w = 0; w < NW; ++w)
++            if (sm_l[w][p] > 0.0f) mb = fmaxf(mb, sm_m[w][p]);
++        float lb = 0.0f, ob = 0.0f;
++        for (int w = 0; w < NW; ++w) {
++            if (sm_l[w][p] <= 0.0f) continue;
++            const float e = expf(sm_m[w][p] - mb);
++            lb += sm_l[w][p] * e;
++            ob += sm_o[w][p][d] * e;
++        }
++        float* dst = partials + ((size_t(t) * n_head + h0 + p) * n_splits + s) * pstride;
++        dst[d] = ob;
++        if (d == 0) {
++            dst[DIM] = mb;
++            dst[DIM + 1] = lb;
++        }
++    }
++}
++
++// The splits of inkling_attend_q8_kernel with the virtual zero sink (m = 0, l = 1, o = 0), as the old join does, in
++// split order.  The splits' m and l go to shared memory first (one load each, all at once), and a thread's values of
++// the splits that have keys are loaded 8 at a time: a loop of one load after another was 17 us a layer on a P100.
++__global__ void inkling_attend_q8_join_kernel(const float* __restrict__ partials, float* __restrict__ out,
++                                              int n_splits, int dim, int n_head) {
++    __shared__ float sm[64], sl[64];
++    const int h = blockIdx.x, t = blockIdx.y, d = threadIdx.x;
++    const int pstride = dim + 2;
++    const float* base = partials + (size_t(t) * n_head + h) * n_splits * pstride;
++    if (d < n_splits) {
++        sl[d] = base[size_t(d) * pstride + dim + 1];
++        sm[d] = base[size_t(d) * pstride + dim];
++    }
++    // the splits with keys are a prefix (the keys are dealt to the splits in order): count them
++    const int active = __syncthreads_count(d < n_splits && sl[d] > 0.0f);
++    if (d >= dim) return;
++    float m = 0.0f, l = 1.0f, acc = 0.0f;
++    for (int s0 = 0; s0 < active; s0 += 8) {
++        float ov[8];
++#pragma unroll
++        for (int k = 0; k < 8; ++k) ov[k] = base[size_t(min(s0 + k, active - 1)) * pstride + d];   // no branch
++#pragma unroll
++        for (int k = 0; k < 8; ++k) {
++            const int s = s0 + k;
++            if (s >= active) break;
++            const float ls = sl[s];
++            if (ls <= 0.0f) continue;
++            const float ms = sm[s];
++            const float mn = fmaxf(m, ms);
++            const float a = expf(m - mn), b = expf(ms - mn);
++            l = l * a + ls * b;
++            acc = acc * a + ov[k] * b;
++            m = mn;
++        }
++    }
++    out[(size_t(t) * n_head + h) * dim + d] = acc / l;
++}
++
+ template <bool ZERO_SINK = true, bool WHOLE = false>
+ __global__ void inkling_attend_join_kernel(const float* __restrict__ partials, float* __restrict__ out, int n_splits,
+                                            int dim, int n_head, long long pos, int window,
+@@ -1002,6 +1690,21 @@ __global__ void inkling_dspark_split_qkv_kernel(const float* __restrict__ qkv, f
+ 
+ }  // namespace
+ 
++bool inkling_qkvr_store_on() {
++    static const bool on = [] {
++        const char* e = std::getenv("STRATA_INKLING_QKVR_OLD");
++        return !(e && e[0] == '1');
++    }();
++    return on;
++}
++
++void inkling_qkvr_store(const InklingQkvr& a, void* stream) {
++    const int blocks = 2 * ((a.n_head + 3) / 4) + (a.n_kv + 3) / 4 + a.n_kv;
++    inkling_qkvr_store_kernel<<<blocks, 128, 0, cs(stream)>>>(a);
++    ck("inkling_qkvr_store");
++}
++
++
+ void situ_rows(const float* gate_up, float* out, int n, int rows, float beta, float linear_beta, void* stream,
+                const ExpertScales* scales) {
+     if (rows <= 0) return;
+@@ -1015,14 +1718,69 @@ void inkling_mix(const float* r, int streams, MixSlots slots, int n_slots, const
+     if (rows <= 0) return;
+     if (n_slots < 1 || n_slots > 6 || n_queries < 1 || n_queries > 4)
+         throw std::invalid_argument("inkling_mix: n_slots must be in 1..6 and n_queries in 1..4");
+-    inkling_mix_kernel<<<rows, 256, 0, cs(stream)>>>(r, streams, slots, n_slots, query, n_queries, out, n_embd, eps);
++    static const bool one_block = [] {
++        const char* e = std::getenv("STRATA_INKLING_MIX1");
++        return e && e[0] == '1';
++    }();
++    if (one_block || n_embd > kMixT * kMixIt) {
++        inkling_mix_kernel<<<rows, 256, 0, cs(stream)>>>(r, streams, slots, n_slots, query, n_queries, out, n_embd, eps);
++        ck("inkling_mix");
++        return;
++    }
++    static const bool two = [] {
++        const char* e = std::getenv("STRATA_INKLING_MIX2");
++        return e && e[0] == '1';
++    }();
++    static const bool three = [] {   // mix v4 measured slower in a decode step (job 037): opt-in
++        const char* e = std::getenv("STRATA_INKLING_MIX4");
++        return !(e && e[0] == '1');
++    }();
++    if (!two) {
++        for (int t0 = 0; t0 < rows; t0 += kMixMaxRows) {
++            const int m = std::min(kMixMaxRows, rows - t0);
++            const dim3 g(n_slots, 1 + n_queries, m);
++            if (!three) {   // mix v4: the stats launch does the mix too
++                if (n_embd <= 9 * kMixT)
++                    inkling_mix3_stats_kernel<9, true><<<g, kMixT, 0, cs(stream)>>>(
++                        r, streams, slots, n_slots, query, n_queries, n_embd, eps, t0, out, rows);
++                else
++                    inkling_mix3_stats_kernel<kMixIt, true><<<g, kMixT, 0, cs(stream)>>>(
++                        r, streams, slots, n_slots, query, n_queries, n_embd, eps, t0, out, rows);
++                continue;
++            }
++            if (n_embd <= 9 * kMixT)
++                inkling_mix3_stats_kernel<9, false><<<g, kMixT, 0, cs(stream)>>>(
++                    r, streams, slots, n_slots, query, n_queries, n_embd, eps, t0, out, rows);
++            else
++                inkling_mix3_stats_kernel<kMixIt, false><<<g, kMixT, 0, cs(stream)>>>(
++                    r, streams, slots, n_slots, query, n_queries, n_embd, eps, t0, out, rows);
++            inkling_mix3_apply_kernel<<<dim3((n_embd + kMixT - 1) / kMixT, m), kMixT, 0, cs(stream)>>>(
++                r, streams, slots, n_slots, n_queries, out, n_embd, rows, t0);
++        }
++        ck("inkling_mix");
++        return;
++    }
++    for (int t0 = 0; t0 < rows; t0 += kMixMaxRows) {
++        const int m = std::min(kMixMaxRows, rows - t0);
++        inkling_mix_stats_kernel<<<dim3(n_slots, m), kMixT, 0, cs(stream)>>>(r, streams, slots, query, n_queries,
++                                                                             n_embd, eps, t0);
++        inkling_mix_apply_kernel<<<dim3((n_embd + kMixT - 1) / kMixT, m), kMixT, 0, cs(stream)>>>(
++            r, streams, slots, n_slots, n_queries, out, n_embd, rows, t0);
++    }
+     ck("inkling_mix");
+ }
+ 
+ void inkling_control_prep(const float* cur, const float* msg, float* out_concat, int n_embd, int rows, float eps,
+                           void* stream) {
+     if (rows <= 0) return;
+-    inkling_control_prep_kernel<<<rows, 256, 0, cs(stream)>>>(cur, msg, out_concat, n_embd, eps);
++    static const bool one = [] {
++        const char* e = std::getenv("STRATA_INKLING_CPREP1");
++        return e && e[0] == '1';
++    }();
++    if (!one && n_embd <= 16 * 256 && rows <= 65535)
++        inkling_control_prep2_kernel<<<dim3(rows, 2), 256, 0, cs(stream)>>>(cur, msg, out_concat, n_embd, eps);
++    else
++        inkling_control_prep_kernel<<<rows, 256, 0, cs(stream)>>>(cur, msg, out_concat, n_embd, eps);
+     ck("inkling_control_prep");
+ }
+ 
+@@ -1051,6 +1809,29 @@ void inkling_conv4(const float* x, float* state, const float* w, const float* dy
+     ck("inkling_conv4");
+ }
+ 
++bool inkling_conv4_stream_on() {
++    static const bool on = [] {
++        const char* e = std::getenv("STRATA_INKLING_CONV_STREAM_OLD");
++        return !(e && e[0] == '1');
++    }();
++    return on;
++}
++
++void inkling_conv4_stream(const float* x, float* state, const float* w, float* out, int channels, int rows,
++                          void* stream, float* snap, size_t stride, unsigned snaps, float* r, int streams, int dst,
++                          bool add) {
++    if (rows <= 0) return;
++    if (rows >= CONV_ROWS && !snap) {   // the prompt batch's kernels, then the stream
++        inkling_conv4(x, state, w, nullptr, 0, out, channels, rows, stream, snap, stride, snaps);
++        if (add) inkling_add_to_stream(nullptr, out, r, streams, dst, channels, rows, stream);
++        else inkling_write_stream(out, r, streams, dst, channels, rows, stream);
++        return;
++    }
++    inkling_conv4_stream_kernel<<<grid(channels, 256), 256, 0, cs(stream)>>>(x, state, w, out, channels, rows, snap,
++                                                                          stride, snaps, r, streams, dst, add);
++    ck("inkling_conv4_stream");
++}
++
+ void inkling_l2_clip(const float* x, const float* scale, float* out, int dim, int heads, float threshold,
+                      int64_t pos, bool is_global, float log_floor, float log_alpha, int rows,
+                      const long long* at, void* stream) {
+@@ -1064,6 +1845,12 @@ void inkling_l2_clip(const float* x, const float* scale, float* out, int dim, in
+ void inkling_rel_table(const float* r_cur, const float* rel_bias, const float* sinks, float* table, int n_rel,
+                        int n_extent, int n_head, int rows, void* stream) {
+     if (rows <= 0) return;
++    if (n_rel == 16 && n_head <= 32) {
++        inkling_rel_table2_kernel<<<dim3((n_extent + kRelD - 1) / kRelD, rows), 256, 0, cs(stream)>>>(
++            r_cur, rel_bias, sinks, table, n_extent, n_head);
++        ck("inkling_rel_table");
++        return;
++    }
+     inkling_rel_table_kernel<<<dim3(n_head, rows), 256, 0, cs(stream)>>>(r_cur, rel_bias, sinks, table, n_rel, n_extent,
+                                                                         n_head);
+     ck("inkling_rel_table");
+@@ -1111,6 +1898,33 @@ void inkling_attend(const float* q, const uint16_t* kcache, const uint16_t* vcac
+     ck("inkling_attend");
+ }
+ 
++bool inkling_attend_q8_on() {
++    static const bool v = [] {
++        const char* e = std::getenv("STRATA_INKLING_ATTN_OLD");
++        return !(e && e[0] == '1');
++    }();
++    return v;
++}
++
++bool inkling_attend_q8(const float* q, Kvq8 kq8, Kvq8 vq8, const float* r_cur, const float* rel_bias, int n_rel,
++                       const float* sinks, int n_extent, int64_t pos, int rows, float* score, int max_splits, float* out,
++                       int dim, int n_head, int kv_heads, float scale, void* stream, int window, int ring,
++                       const long long* at, int room) {
++    if (rows <= 0) return true;
++    if (!inkling_attend_q8_on() || dim != 128 || n_head != 3 * kv_heads || n_rel != 16 || !kq8.codes || !vq8.codes ||
++        !r_cur || !rel_bias || max_splits < 1)
++        return false;
++    const long long max_pos = at ? (long long) room : (long long) pos + rows - 1;
++    const int span = window > 0 ? std::min<int>((int) (max_pos + 1), window) : (int) (max_pos + 1);
++    const int n_splits = std::clamp((span + 2 * kA8MinPer - 1) / (2 * kA8MinPer), 1, std::min(64, max_splits));
++    inkling_attend_q8_kernel<<<dim3(n_splits, kv_heads, rows), kA8Threads, 0, cs(stream)>>>(
++        q, kq8, vq8, r_cur, rel_bias, sinks, n_extent, (long long) pos, score, n_splits, n_head, kv_heads, scale, window,
++        ring, at);
++    inkling_attend_q8_join_kernel<<<dim3(n_head, rows), dim, 0, cs(stream)>>>(score, out, n_splits, dim, n_head);
++    ck("inkling_attend_q8");
++    return true;
++}
++
+ void inkling_dspark_attend(const float* q, const uint16_t* kcache, const uint16_t* vcache, int64_t pos, int rows,
+                            float* score, float* out, int dim, int n_head, int kv_heads, float scale, void* stream,
+                            int window, int ring, const long long* at, int room, Kvq8 kq8, Kvq8 vq8,
+diff --git a/src/poly/kernels_p100.cu b/src/poly/kernels_p100.cu
+new file mode 100644
+index 0000000..d3e31ef
+--- /dev/null
++++ b/src/poly/kernels_p100.cu
+@@ -0,0 +1,758 @@
++// src/poly/kernels_p100.cu - decode kernels written for the Tesla P100 (Pascal GP100, compute capability 6.0).
++// See include/strata/poly/kernels_p100.hpp.
++//
++// Why: on a P100, Inkling-2-Mini UD-Q8_K_XL spent ~65 of its ~89 ms a token in gemv_kernel (kernels.cu) on its BF16
++// attention projections, loop controllers and head: one block of up to 1,024 threads a row, a two-byte load a
++// thread, two __syncthreads() a row, and the whole matrix read again for every token of a window.  Here:
++//   * a warp owns R rows and reads each 16 bytes at a time (8 BF16 or 4 F32 values a load, coalesced, through the
++//     read-only cache), so a row of 2,304 BF16 values is 9 loads a lane and no barrier;
++//   * the tokens' inputs are staged in shared memory once a block, and every loaded weight is used for all of them:
++//     the matrix is read once for up to 4 tokens (a window of more goes in passes);
++//   * the lanes' sums are a shuffle within the warp.
++// The products are added in another order than gemv_kernel's (float rounding only).
++#include "strata/poly/kernels_p100.hpp"
++#include "strata/kernels/dp4a.hpp"
++
++#include <cuda_fp16.h>
++#include <cuda_runtime.h>
++
++#include <algorithm>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <stdexcept>
++#include <string>
++
++namespace strata::poly::p100 {
++namespace {
++
++constexpr int kWarp = 32;
++constexpr int kThreads = 256;
++constexpr int kWarps = kThreads / kWarp;
++constexpr size_t kSmemMax = 48 * 1024;   // a Pascal block's limit
++constexpr int kMaxTok = 4;               // tokens a pass
++
++// 8 BF16 (one 16-byte load) as floats: a word holds element 2k in its low half, 2k + 1 in its high half
++__device__ __forceinline__ void unpack(const uint4& v, float (&f)[8]) {
++    f[0] = __uint_as_float(v.x << 16);
++    f[1] = __uint_as_float(v.x & 0xffff0000u);
++    f[2] = __uint_as_float(v.y << 16);
++    f[3] = __uint_as_float(v.y & 0xffff0000u);
++    f[4] = __uint_as_float(v.z << 16);
++    f[5] = __uint_as_float(v.z & 0xffff0000u);
++    f[6] = __uint_as_float(v.w << 16);
++    f[7] = __uint_as_float(v.w & 0xffff0000u);
++}
++
++// W = uint16_t (BF16): a chunk is 8 values, one uint4.  W = float: a chunk is 8 values, two float4.
++template <typename W>
++struct Chunk;
++template <>
++struct Chunk<uint16_t> {
++    static __device__ __forceinline__ void load(const uint16_t* row, int c, float (&f)[8]) {
++        unpack(__ldg(reinterpret_cast<const uint4*>(row) + c), f);
++    }
++};
++template <>
++struct Chunk<float> {
++    static __device__ __forceinline__ void load(const float* row, int c, float (&f)[8]) {
++        const float4 a = __ldg(reinterpret_cast<const float4*>(row) + 2 * c);
++        const float4 b = __ldg(reinterpret_cast<const float4*>(row) + 2 * c + 1);
++        f[0] = a.x; f[1] = a.y; f[2] = a.z; f[3] = a.w;
++        f[4] = b.x; f[5] = b.y; f[6] = b.z; f[7] = b.w;
++    }
++};
++
++template <typename W, int NT, int R>
++__global__ void __launch_bounds__(kThreads) gemv_kernel(const W* __restrict__ w, const float* __restrict__ x,
++                                                        float* __restrict__ y, int n_in, int n_out) {
++    extern __shared__ float4 p100_sx4[];
++    const int n4 = n_in >> 2;
++    for (int i = (int) threadIdx.x; i < NT * n4; i += kThreads) p100_sx4[i] = reinterpret_cast<const float4*>(x)[i];
++    __syncthreads();
++    const int warp = (int) threadIdx.x >> 5, lane = (int) threadIdx.x & 31;
++    const int n8 = n_in >> 3;
++    const int step = (int) gridDim.x * kWarps * R;
++    for (int r0 = ((int) blockIdx.x * kWarps + warp) * R; r0 < n_out; r0 += step) {
++        float acc[R][NT];
++#pragma unroll
++        for (int r = 0; r < R; ++r)
++#pragma unroll
++            for (int t = 0; t < NT; ++t) acc[r][t] = 0.f;
++        const W* wr[R];
++#pragma unroll
++        for (int r = 0; r < R; ++r) wr[r] = w + (size_t) min(r0 + r, n_out - 1) * (size_t) n_in;
++        for (int c = lane; c < n8; c += kWarp) {
++            float f[R][8];
++#pragma unroll
++            for (int r = 0; r < R; ++r) Chunk<W>::load(wr[r], c, f[r]);
++#pragma unroll
++            for (int t = 0; t < NT; ++t) {
++                const float4 a = p100_sx4[t * n4 + 2 * c], b = p100_sx4[t * n4 + 2 * c + 1];
++#pragma unroll
++                for (int r = 0; r < R; ++r) {
++                    float s = acc[r][t];
++                    s = fmaf(f[r][0], a.x, s);
++                    s = fmaf(f[r][1], a.y, s);
++                    s = fmaf(f[r][2], a.z, s);
++                    s = fmaf(f[r][3], a.w, s);
++                    s = fmaf(f[r][4], b.x, s);
++                    s = fmaf(f[r][5], b.y, s);
++                    s = fmaf(f[r][6], b.z, s);
++                    s = fmaf(f[r][7], b.w, s);
++                    acc[r][t] = s;
++                }
++            }
++        }
++#pragma unroll
++        for (int r = 0; r < R; ++r)
++#pragma unroll
++            for (int t = 0; t < NT; ++t) {
++                float v = acc[r][t];
++#pragma unroll
++                for (int o = 16; o > 0; o >>= 1) v += __shfl_xor_sync(0xffffffffu, v, o);
++                if (lane == 0 && r0 + r < n_out) y[(size_t) t * (size_t) n_out + (size_t) (r0 + r)] = v;
++            }
++    }
++}
++
++// A matrix of few rows (a loop controller's 4,608 -> 64, the router's 2,304 -> 128, a conv projection's 2,304 -> 32):
++// the kernel above gave such a matrix 1 to 4 blocks.  Here a block owns one row, its 256 threads split the row and
++// add up through shared memory (the same sum every run), and the inputs are read through the read-only cache.
++template <typename W, int NT>
++__global__ void __launch_bounds__(kThreads) gemv_rowblock_kernel(const W* __restrict__ w, const float* __restrict__ x,
++                                                                 float* __restrict__ y, int n_in, int n_out) {
++    __shared__ float red[NT][kWarps];
++    const int row = (int) blockIdx.x;
++    const W* wr = w + (size_t) row * (size_t) n_in;
++    const float4* x4 = reinterpret_cast<const float4*>(x);
++    const int n4 = n_in >> 2, n8 = n_in >> 3;
++    float acc[NT];
++#pragma unroll
++    for (int t = 0; t < NT; ++t) acc[t] = 0.f;
++    for (int c = (int) threadIdx.x; c < n8; c += kThreads) {
++        float f[8];
++        Chunk<W>::load(wr, c, f);
++#pragma unroll
++        for (int t = 0; t < NT; ++t) {
++            const float4 a = __ldg(x4 + (size_t) t * n4 + 2 * c), b = __ldg(x4 + (size_t) t * n4 + 2 * c + 1);
++            float v = acc[t];
++            v = fmaf(f[0], a.x, v);
++            v = fmaf(f[1], a.y, v);
++            v = fmaf(f[2], a.z, v);
++            v = fmaf(f[3], a.w, v);
++            v = fmaf(f[4], b.x, v);
++            v = fmaf(f[5], b.y, v);
++            v = fmaf(f[6], b.z, v);
++            v = fmaf(f[7], b.w, v);
++            acc[t] = v;
++        }
++    }
++    const int warp = (int) threadIdx.x >> 5, lane = (int) threadIdx.x & 31;
++#pragma unroll
++    for (int t = 0; t < NT; ++t) {
++        float v = acc[t];
++#pragma unroll
++        for (int o = 16; o > 0; o >>= 1) v += __shfl_xor_sync(0xffffffffu, v, o);
++        if (lane == 0) red[t][warp] = v;
++    }
++    __syncthreads();
++    if ((int) threadIdx.x < NT) {
++        float v = 0.f;
++#pragma unroll
++        for (int k = 0; k < kWarps; ++k) v += red[threadIdx.x][k];
++        y[(size_t) threadIdx.x * (size_t) n_out + (size_t) row] = v;
++    }
++}
++
++// A matrix of short rows (a loop controller's gain and forget, 64 -> 4,608): a row of 64 BF16 values is 8 loads, so
++// a warp of the kernel above left 24 lanes idle.  Here LPR lanes own a row (32 / LPR rows a warp at once).
++template <typename W, int NT, int LPR>
++__global__ void __launch_bounds__(kThreads) gemv_smallrow_kernel(const W* __restrict__ w, const float* __restrict__ x,
++                                                                 float* __restrict__ y, int n_in, int n_out) {
++    extern __shared__ float4 p100_sxs4[];
++    const int n4 = n_in >> 2;
++    for (int i = (int) threadIdx.x; i < NT * n4; i += kThreads) p100_sxs4[i] = reinterpret_cast<const float4*>(x)[i];
++    __syncthreads();
++    constexpr int RPW = kWarp / LPR;
++    const int warp = (int) threadIdx.x >> 5, lane = (int) threadIdx.x & 31;
++    const int sub = lane % LPR, rloc = lane / LPR;
++    const int n8 = n_in >> 3;
++    const int step = (int) gridDim.x * kWarps * RPW;
++    for (int r0 = ((int) blockIdx.x * kWarps + warp) * RPW; r0 < n_out; r0 += step) {
++        const int row = r0 + rloc;
++        float acc[NT];
++#pragma unroll
++        for (int t = 0; t < NT; ++t) acc[t] = 0.f;
++        if (row < n_out) {
++            const W* wr = w + (size_t) row * (size_t) n_in;
++            for (int c = sub; c < n8; c += LPR) {
++                float f[8];
++                Chunk<W>::load(wr, c, f);
++#pragma unroll
++                for (int t = 0; t < NT; ++t) {
++                    const float4 a = p100_sxs4[t * n4 + 2 * c], b = p100_sxs4[t * n4 + 2 * c + 1];
++                    float v = acc[t];
++                    v = fmaf(f[0], a.x, v);
++                    v = fmaf(f[1], a.y, v);
++                    v = fmaf(f[2], a.z, v);
++                    v = fmaf(f[3], a.w, v);
++                    v = fmaf(f[4], b.x, v);
++                    v = fmaf(f[5], b.y, v);
++                    v = fmaf(f[6], b.z, v);
++                    v = fmaf(f[7], b.w, v);
++                    acc[t] = v;
++                }
++            }
++        }
++#pragma unroll
++        for (int t = 0; t < NT; ++t) {   // every lane takes part
++            float v = acc[t];
++#pragma unroll
++            for (int o = LPR / 2; o > 0; o >>= 1) v += __shfl_xor_sync(0xffffffffu, v, o, LPR);
++            if (sub == 0 && row < n_out) y[(size_t) t * (size_t) n_out + (size_t) row] = v;
++        }
++    }
++}
++
++int sms() {
++    static const int n = [] {
++        int dev = 0, v = 0;
++        if (cudaGetDevice(&dev) != cudaSuccess || cudaDeviceGetAttribute(&v, cudaDevAttrMultiProcessorCount, dev) != cudaSuccess)
++            return 56;
++        return v > 0 ? v : 56;
++    }();
++    return n;
++}
++
++// blocks a launch: enough row groups for every SM a few times over (STRATA_P100_BPS: blocks an SM, default 4)
++int grid_for(int n_out, int rows_per_block) {
++    static const int bps = [] {
++        const char* e = std::getenv("STRATA_P100_BPS");
++        const int v = e ? std::atoi(e) : 0;
++        return v > 0 ? v : 4;
++    }();
++    const int groups = (n_out + rows_per_block - 1) / rows_per_block;
++    return std::max(1, std::min(groups, sms() * bps));
++}
++
++// which kernel a shape takes: 0 the warp-a-row-group kernel, 1 a block a row (few long rows), 2 short rows
++int shape_kind(int n_in, int n_out) {
++    if (n_out <= 512 && n_in >= 1024) return 1;
++    if (n_in < 256) return 2;
++    return 0;
++}
++
++template <typename W, int NT>
++void launch_nt(const W* w, const float* x, float* y, int n_in, int n_out, cudaStream_t s) {
++    const int kind = shape_kind(n_in, n_out);
++    if (kind == 1) {
++        gemv_rowblock_kernel<W, NT><<<n_out, kThreads, 0, s>>>(w, x, y, n_in, n_out);
++        return;
++    }
++    if (kind == 2) {
++        const int n8 = n_in >> 3;
++        const size_t smem = (size_t) NT * (size_t) n_in * sizeof(float);
++        if (n8 <= 4)
++            gemv_smallrow_kernel<W, NT, 4><<<grid_for(n_out, kWarps * 8), kThreads, smem, s>>>(w, x, y, n_in, n_out);
++        else if (n8 <= 8)
++            gemv_smallrow_kernel<W, NT, 8><<<grid_for(n_out, kWarps * 4), kThreads, smem, s>>>(w, x, y, n_in, n_out);
++        else
++            gemv_smallrow_kernel<W, NT, 16><<<grid_for(n_out, kWarps * 2), kThreads, smem, s>>>(w, x, y, n_in, n_out);
++        return;
++    }
++    constexpr int R = NT <= 2 ? 4 : 2;
++    const size_t smem = (size_t) NT * (size_t) n_in * sizeof(float);
++    gemv_kernel<W, NT, R><<<grid_for(n_out, kWarps * R), kThreads, smem, s>>>(w, x, y, n_in, n_out);
++}
++
++template <typename W>
++bool gemv(const W* w, const float* x, float* y, int n_in, int n_out, int rows_per_x, int rows, void* stream) {
++    if (!on() || rows < 1 || n_out < 1 || rows_per_x != n_out || n_in < 8 || n_in % 8 != 0) return false;
++    if (((uintptr_t) w | (uintptr_t) x) % 16 != 0) return false;
++    // the tokens a pass: as many as fit the block's shared memory, at most kMaxTok (a block a row stages nothing)
++    const int fit = shape_kind(n_in, n_out) == 1
++                        ? kMaxTok
++                        : (int) std::min<size_t>(kMaxTok, kSmemMax / ((size_t) n_in * sizeof(float)));
++    if (fit < 1) return false;
++    const cudaStream_t s = (cudaStream_t) stream;
++    for (int t0 = 0; t0 < rows; t0 += fit) {
++        const int m = std::min(fit, rows - t0);
++        const float* xt = x + (size_t) t0 * (size_t) n_in;
++        float* yt = y + (size_t) t0 * (size_t) n_out;
++        switch (m) {
++            case 1: launch_nt<W, 1>(w, xt, yt, n_in, n_out, s); break;
++            case 2: launch_nt<W, 2>(w, xt, yt, n_in, n_out, s); break;
++            case 3: launch_nt<W, 3>(w, xt, yt, n_in, n_out, s); break;
++            default: launch_nt<W, 4>(w, xt, yt, n_in, n_out, s); break;
++        }
++    }
++    const cudaError_t e = cudaGetLastError();
++    if (e != cudaSuccess) throw std::runtime_error(std::string("p100 gemv: ") + cudaGetErrorString(e));
++    return true;
++}
++
++// ---------------------------------------------------------------- Q8R
++// The decode kernel is the Pascal Q8_0 GEMV of the earlier P100 work (q8_sm60.cuh: 499-581 GB/s on a P100 for
++// rows of 2,048) on the Q8R row layout: a block stages the columns' Q8_1 activations once in shared memory (an int8
++// plane and a float a 32), TPR lanes own a row and read 16 int8 weights a load through the read-only cache, the dot
++// of 4 ints is STRATA_DP4A (four VMAD on sm_60), and a row's sum is a shuffle within its lanes.
++
++void check(const char* what) {
++    const cudaError_t e = cudaGetLastError();
++    if (e != cudaSuccess) throw std::runtime_error(std::string(what) + ": " + cudaGetErrorString(e));
++}
++
++__global__ void q8r_repack_kernel(uint8_t* __restrict__ p, int n_in, int rows) {
++    extern __shared__ uint16_t q8r_row16[];   // one row's GGUF bytes
++    const int nb = n_in / 32;
++    const size_t rb = (size_t) nb * 34;
++    const uint8_t* sm = reinterpret_cast<const uint8_t*>(q8r_row16);
++    for (int r = (int) blockIdx.x; r < rows; r += (int) gridDim.x) {
++        uint8_t* row = p + (size_t) r * rb;
++        const uint16_t* src = reinterpret_cast<const uint16_t*>(row);
++        for (int i = (int) threadIdx.x; i < (int) (rb / 2); i += (int) blockDim.x) q8r_row16[i] = src[i];
++        __syncthreads();
++        uint32_t* dq = reinterpret_cast<uint32_t*>(row);
++        for (int w = (int) threadIdx.x; w < n_in / 4; w += (int) blockDim.x) {   // values 4w..4w+3: block w / 8
++            const uint8_t* q = sm + (w >> 3) * 34 + 2 + (w & 7) * 4;
++            dq[w] = (uint32_t) q[0] | ((uint32_t) q[1] << 8) | ((uint32_t) q[2] << 16) | ((uint32_t) q[3] << 24);
++        }
++        uint16_t* dd = reinterpret_cast<uint16_t*>(row + n_in);
++        for (int b = (int) threadIdx.x; b < nb; b += (int) blockDim.x) dd[b] = q8r_row16[b * 17];   // d at byte 34 b
++        __syncthreads();
++    }
++}
++
++__global__ void q8r_f32_kernel(const uint8_t* __restrict__ p, float* __restrict__ out, int n_in, int rows) {
++    const size_t rb = (size_t) (n_in / 32) * 34;
++    const int nw = n_in / 4;
++    const size_t total = (size_t) rows * (size_t) nw;
++    for (size_t i = (size_t) blockIdx.x * blockDim.x + threadIdx.x; i < total; i += (size_t) gridDim.x * blockDim.x) {
++        const size_t r = i / (size_t) nw;
++        const int w = (int) (i - r * (size_t) nw);
++        const uint8_t* row = p + r * rb;
++        const int q = __ldg(reinterpret_cast<const int*>(row) + w);
++        const float d = __half2float(__ushort_as_half(__ldg(reinterpret_cast<const unsigned short*>(row + n_in) + (w >> 3))));
++        reinterpret_cast<float4*>(out + r * (size_t) n_in)[w] =
++            make_float4(d * (float) (int8_t) q, d * (float) (int8_t) (q >> 8), d * (float) (int8_t) (q >> 16),
++                        d * (float) (int8_t) (q >> 24));
++    }
++}
++
++constexpr int kQ8rMaxCols = 8;
++
++template <int NC, int TPR>
++__global__ void __launch_bounds__(kThreads) q8r_gemv_kernel(const uint8_t* __restrict__ w, const uint8_t* __restrict__ xq,
++                                                            float* __restrict__ y, int n_in, int n_out) {
++    extern __shared__ int4 q8r_smem[];
++    int8_t* sx = reinterpret_cast<int8_t*>(q8r_smem);                   // [NC][n_in]
++    float* sd = reinterpret_cast<float*>(sx + (size_t) NC * n_in);       // [NC][n_in / 32]
++    const int nb = n_in / 32;
++    for (int b = (int) threadIdx.x; b < NC * nb; b += kThreads) {        // block_q8_1: half2 ds, then int8 qs[32]
++        const uint8_t* xb = xq + (size_t) b * 36;
++        const int* src = reinterpret_cast<const int*>(xb + 4);
++        int* dst = reinterpret_cast<int*>(sx + (size_t) b * 32);
++#pragma unroll
++        for (int i = 0; i < 8; ++i) dst[i] = src[i];
++        sd[b] = __low2float(*reinterpret_cast<const __half2*>(xb));
++    }
++    __syncthreads();
++    constexpr int RPB = kThreads / TPR;
++    const int lane = (int) threadIdx.x % TPR, rloc = (int) threadIdx.x / TPR;
++    const int nch = n_in / 16;   // 16 values a load, two a block of 32
++    const size_t rb = (size_t) nb * 34;
++    const int groups = (n_out + RPB - 1) / RPB;
++    for (int g = (int) blockIdx.x; g < groups; g += (int) gridDim.x) {
++        const int row = g * RPB + rloc;
++        float acc[NC];
++#pragma unroll
++        for (int j = 0; j < NC; ++j) acc[j] = 0.0f;
++        if (row < n_out) {
++            const uint8_t* wr = w + (size_t) row * rb;
++            const int4* wq = reinterpret_cast<const int4*>(wr);
++            const unsigned short* wd = reinterpret_cast<const unsigned short*>(wr + n_in);
++            for (int c = lane; c < nch; c += TPR) {
++                const int4 wv = __ldg(wq + c);
++                const float dw = __half2float(__ushort_as_half(__ldg(wd + (c >> 1))));
++#pragma unroll
++                for (int j = 0; j < NC; ++j) {
++                    const int4 xv = reinterpret_cast<const int4*>(sx + (size_t) j * n_in)[c];
++                    int sum = STRATA_DP4A(wv.x, xv.x, 0);
++                    sum = STRATA_DP4A(wv.y, xv.y, sum);
++                    sum = STRATA_DP4A(wv.z, xv.z, sum);
++                    sum = STRATA_DP4A(wv.w, xv.w, sum);
++                    acc[j] += dw * sd[j * nb + (c >> 1)] * (float) sum;
++                }
++            }
++        }
++#pragma unroll
++        for (int j = 0; j < NC; ++j) {   // every lane takes part, row or not
++            float v = acc[j];
++#pragma unroll
++            for (int o = TPR / 2; o > 0; o >>= 1) v += __shfl_xor_sync(0xffffffffu, v, o, TPR);
++            if (lane == 0 && row < n_out) y[(size_t) j * (size_t) n_out + (size_t) row] = v;
++        }
++    }
++}
++
++// Q8R v2: the same product, its weight loads made ahead - a lane's U chunks of a row issued together (indices
++// clamped into the row, so no branch; the extra ones dropped), and a block's first chunks issued before the
++// activations are staged, so the staging's load and barrier overlap them.  Each lane adds its chunks in the same
++// order with the same operations as q8r_gemv_kernel, so the outputs are bitwise its.  On by default;
++// STRATA_P100_Q8R2=0 keeps q8r_gemv_kernel.
++template <int NC, int TPR, int U>
++__global__ void __launch_bounds__(kThreads) q8r_gemv2_kernel(const uint8_t* __restrict__ w,
++                                                             const uint8_t* __restrict__ xq, float* __restrict__ y,
++                                                             int n_in, int n_out) {
++    extern __shared__ int4 q8r_smem2[];
++    int8_t* sx = reinterpret_cast<int8_t*>(q8r_smem2);                  // [NC][n_in]
++    float* sd = reinterpret_cast<float*>(sx + (size_t) NC * n_in);       // [NC][n_in / 32]
++    const int nb = n_in / 32;
++    constexpr int RPB = kThreads / TPR;
++    const int lane = (int) threadIdx.x % TPR, rloc = (int) threadIdx.x / TPR;
++    const int nch = n_in / 16;
++    const size_t rb = (size_t) nb * 34;
++    const int groups = (n_out + RPB - 1) / RPB;
++    bool staged = false;
++    for (int g = (int) blockIdx.x; g < groups; g += (int) gridDim.x) {   // the same for the whole block
++        const int row = g * RPB + rloc;
++        const uint8_t* wr = w + (size_t) min(row, n_out - 1) * rb;
++        const int4* wq = reinterpret_cast<const int4*>(wr);
++        const unsigned short* wd = reinterpret_cast<const unsigned short*>(wr + n_in);
++        int4 wv[U];
++        unsigned short dh[U];
++        int c0 = lane;
++#pragma unroll
++        for (int u = 0; u < U; ++u) {
++            const int cc = min(c0 + u * TPR, nch - 1);
++            wv[u] = __ldg(wq + cc);
++            dh[u] = __ldg(wd + (cc >> 1));
++        }
++        if (!staged) {
++            for (int b = (int) threadIdx.x; b < NC * nb; b += kThreads) {   // block_q8_1: half2 ds, int8 qs[32]
++                const uint8_t* xb = xq + (size_t) b * 36;
++                const int* src = reinterpret_cast<const int*>(xb + 4);
++                int* dst = reinterpret_cast<int*>(sx + (size_t) b * 32);
++#pragma unroll
++                for (int i = 0; i < 8; ++i) dst[i] = src[i];
++                sd[b] = __low2float(*reinterpret_cast<const __half2*>(xb));
++            }
++            __syncthreads();
++            staged = true;
++        }
++        float acc[NC];
++#pragma unroll
++        for (int j = 0; j < NC; ++j) acc[j] = 0.0f;
++        while (true) {
++#pragma unroll
++            for (int u = 0; u < U; ++u) {
++                const int c = c0 + u * TPR;
++                if (c < nch && row < n_out) {
++                    const float dw = __half2float(__ushort_as_half(dh[u]));
++#pragma unroll
++                    for (int j = 0; j < NC; ++j) {
++                        const int4 xv = reinterpret_cast<const int4*>(sx + (size_t) j * n_in)[c];
++                        int sum = STRATA_DP4A(wv[u].x, xv.x, 0);
++                        sum = STRATA_DP4A(wv[u].y, xv.y, sum);
++                        sum = STRATA_DP4A(wv[u].z, xv.z, sum);
++                        sum = STRATA_DP4A(wv[u].w, xv.w, sum);
++                        acc[j] += dw * sd[j * nb + (c >> 1)] * (float) sum;
++                    }
++                }
++            }
++            c0 += TPR * U;
++            if (c0 >= nch) break;
++#pragma unroll
++            for (int u = 0; u < U; ++u) {
++                const int cc = min(c0 + u * TPR, nch - 1);
++                wv[u] = __ldg(wq + cc);
++                dh[u] = __ldg(wd + (cc >> 1));
++            }
++        }
++#pragma unroll
++        for (int j = 0; j < NC; ++j) {   // every lane takes part, row or not
++            float v = acc[j];
++#pragma unroll
++            for (int o = TPR / 2; o > 0; o >>= 1) v += __shfl_xor_sync(0xffffffffu, v, o, TPR);
++            if (lane == 0 && row < n_out) y[(size_t) j * (size_t) n_out + (size_t) row] = v;
++        }
++    }
++}
++
++int q8r2_mode() {   // 0 off, else on; STRATA_P100_Q8R2_U picks the chunks a lane loads together (2, 4 or 6; 2 measured
++                    // best on the P100: the head 970 -> 875 us, the fused q/gate/rel 35.4 -> 33.4 us, the rest the same)
++    static const int v = [] {
++        const char* e = std::getenv("STRATA_P100_Q8R2");
++        if (e && e[0] == '0') return 0;
++        const char* u = std::getenv("STRATA_P100_Q8R2_U");
++        const int k = u ? std::atoi(u) : 0;
++        return k == 2 || k == 4 || k == 6 ? k : 2;
++    }();
++    return v;
++}
++
++// one wave of blocks, as even as it goes: the blocks the card holds at once (by the kernel's registers and shared
++// memory), and the row groups spread over as few of them as keeps every block's count the same or one apart
++template <typename K>
++int q8r2_grid(K kern, int groups, size_t smem) {
++    struct Seen { const void* k; size_t smem; int per_sm; };
++    static Seen seen[64];   // the launches' shapes are few; the decode runs from one host thread
++    static int n_seen = 0;
++    int per_sm = 0;
++    for (int i = 0; i < n_seen; ++i)
++        if (seen[i].k == (const void*) kern && seen[i].smem == smem) per_sm = seen[i].per_sm;
++    if (per_sm == 0) {
++        if (cudaOccupancyMaxActiveBlocksPerMultiprocessor(&per_sm, kern, kThreads, smem) != cudaSuccess || per_sm < 1)
++            per_sm = 1;
++        if (n_seen < 64) seen[n_seen++] = {(const void*) kern, smem, per_sm};
++    }
++    const int cap = per_sm * sms();
++    const int waves = (groups + cap - 1) / cap;
++    return std::max(1, (groups + waves - 1) / waves);
++}
++
++// The same product with the integer dots as 16-bit multiply-adds (XMAD, full rate on GP100) in place of the VMAD
++// that STRATA_DP4A is on sm_60: the activations staged as sign-extended 16-bit pairs, a load's 16 weights turned
++// into 8 such pairs with one prmt each (its sign mode).  Every dot is the same integer, so the outputs are bitwise
++// the VMAD kernel's.  STRATA_P100_Q8R_XMAD=1 takes it.
++__device__ __forceinline__ int q8r_dot2(int w, int a, int c) {
++    int r;
++    asm("{\n\t.reg .s16 wl, wh, al, ah;\n\t.reg .s32 t;\n\t"
++        "mov.b32 {wl, wh}, %1;\n\tmov.b32 {al, ah}, %2;\n\t"
++        "mad.wide.s16 t, wl, al, %3;\n\tmad.wide.s16 %0, wh, ah, t;\n\t}"
++        : "=r"(r) : "r"(w), "r"(a), "r"(c));
++    return r;
++}
++__device__ __forceinline__ int q8r_sext2(int x, unsigned sel) {
++    unsigned r;
++    asm("prmt.b32 %0, %1, 0, %2;" : "=r"(r) : "r"(x), "r"(sel));
++    return (int) r;
++}
++
++template <int NC, int TPR>
++__global__ void __launch_bounds__(kThreads) q8r_gemv_x_kernel(const uint8_t* __restrict__ w,
++                                                              const uint8_t* __restrict__ xq, float* __restrict__ y,
++                                                              int n_in, int n_out) {
++    extern __shared__ int4 q8r_smem_x[];
++    int* sx = reinterpret_cast<int*>(q8r_smem_x);                         // [NC][n_in / 2] 16-bit pairs
++    float* sd = reinterpret_cast<float*>(sx + (size_t) NC * (n_in / 2));   // [NC][n_in / 32]
++    const int nb = n_in / 32;
++    for (int b = (int) threadIdx.x; b < NC * nb; b += kThreads) {
++        const uint8_t* xb = xq + (size_t) b * 36;
++        const int* src = reinterpret_cast<const int*>(xb + 4);
++        int* dst = sx + (size_t) b * 16;
++#pragma unroll
++        for (int i = 0; i < 8; ++i) {
++            const int v = src[i];
++            dst[2 * i] = q8r_sext2(v, 0x9180u);
++            dst[2 * i + 1] = q8r_sext2(v, 0xB3A2u);
++        }
++        sd[b] = __low2float(*reinterpret_cast<const __half2*>(xb));
++    }
++    __syncthreads();
++    constexpr int RPB = kThreads / TPR;
++    const int lane = (int) threadIdx.x % TPR, rloc = (int) threadIdx.x / TPR;
++    const int nch = n_in / 16;
++    const size_t rb = (size_t) nb * 34;
++    const int groups = (n_out + RPB - 1) / RPB;
++    for (int g = (int) blockIdx.x; g < groups; g += (int) gridDim.x) {
++        const int row = g * RPB + rloc;
++        float acc[NC];
++#pragma unroll
++        for (int j = 0; j < NC; ++j) acc[j] = 0.0f;
++        if (row < n_out) {
++            const uint8_t* wr = w + (size_t) row * rb;
++            const int4* wq = reinterpret_cast<const int4*>(wr);
++            const unsigned short* wd = reinterpret_cast<const unsigned short*>(wr + n_in);
++            for (int c = lane; c < nch; c += TPR) {
++                const int4 wv = __ldg(wq + c);
++                const float dw = __half2float(__ushort_as_half(__ldg(wd + (c >> 1))));
++                const int p0 = q8r_sext2(wv.x, 0x9180u), p1 = q8r_sext2(wv.x, 0xB3A2u);
++                const int p2 = q8r_sext2(wv.y, 0x9180u), p3 = q8r_sext2(wv.y, 0xB3A2u);
++                const int p4 = q8r_sext2(wv.z, 0x9180u), p5 = q8r_sext2(wv.z, 0xB3A2u);
++                const int p6 = q8r_sext2(wv.w, 0x9180u), p7 = q8r_sext2(wv.w, 0xB3A2u);
++#pragma unroll
++                for (int j = 0; j < NC; ++j) {
++                    const int4* xp = reinterpret_cast<const int4*>(sx + (size_t) j * (n_in / 2) + (size_t) c * 8);
++                    const int4 x0 = xp[0], x1 = xp[1];
++                    int sum = q8r_dot2(p0, x0.x, 0);
++                    sum = q8r_dot2(p1, x0.y, sum);
++                    sum = q8r_dot2(p2, x0.z, sum);
++                    sum = q8r_dot2(p3, x0.w, sum);
++                    sum = q8r_dot2(p4, x1.x, sum);
++                    sum = q8r_dot2(p5, x1.y, sum);
++                    sum = q8r_dot2(p6, x1.z, sum);
++                    sum = q8r_dot2(p7, x1.w, sum);
++                    acc[j] += dw * sd[j * nb + (c >> 1)] * (float) sum;
++                }
++            }
++        }
++#pragma unroll
++        for (int j = 0; j < NC; ++j) {
++            float v = acc[j];
++#pragma unroll
++            for (int o = TPR / 2; o > 0; o >>= 1) v += __shfl_xor_sync(0xffffffffu, v, o, TPR);
++            if (lane == 0 && row < n_out) y[(size_t) j * (size_t) n_out + (size_t) row] = v;
++        }
++    }
++}
++
++bool q8r_xmad() {
++    static const bool v = [] {
++        const char* e = std::getenv("STRATA_P100_Q8R_XMAD");
++        return e && e[0] == '1';
++    }();
++    return v;
++}
++
++int q8r_grid(int n_out, int rows_per_block) {
++    static const int bps = [] {
++        const char* e = std::getenv("STRATA_P100_Q8R_BPS");
++        const int v = e ? std::atoi(e) : 0;
++        return v > 0 ? v : 8;
++    }();
++    const int groups = (n_out + rows_per_block - 1) / rows_per_block;
++    return std::max(1, std::min(groups, sms() * bps));
++}
++
++template <int NC, int TPR>
++void q8r_launch(const uint8_t* w, const uint8_t* xq, float* y, int n_in, int n_out, cudaStream_t s) {
++    if (const int u = q8r2_mode(); u && !q8r_xmad()) {
++        const size_t smem = (size_t) NC * (size_t) n_in + (size_t) NC * (size_t) (n_in / 32) * sizeof(float);
++        const int groups = (n_out + kThreads / TPR - 1) / (kThreads / TPR);
++        if (u == 2) {
++            q8r_gemv2_kernel<NC, TPR, 2><<<q8r2_grid(q8r_gemv2_kernel<NC, TPR, 2>, groups, smem), kThreads, smem, s>>>(w, xq, y, n_in, n_out);
++        } else if (u == 4) {
++            q8r_gemv2_kernel<NC, TPR, 4><<<q8r2_grid(q8r_gemv2_kernel<NC, TPR, 4>, groups, smem), kThreads, smem, s>>>(w, xq, y, n_in, n_out);
++        } else {
++            q8r_gemv2_kernel<NC, TPR, 6><<<q8r2_grid(q8r_gemv2_kernel<NC, TPR, 6>, groups, smem), kThreads, smem, s>>>(w, xq, y, n_in, n_out);
++        }
++        return;
++    }
++    if (q8r_xmad()) {
++        const size_t smem = (size_t) NC * (size_t) n_in * 2 + (size_t) NC * (size_t) (n_in / 32) * sizeof(float);
++        q8r_gemv_x_kernel<NC, TPR><<<q8r_grid(n_out, kThreads / TPR), kThreads, smem, s>>>(w, xq, y, n_in, n_out);
++        return;
++    }
++    const size_t smem = (size_t) NC * (size_t) n_in + (size_t) NC * (size_t) (n_in / 32) * sizeof(float);
++    q8r_gemv_kernel<NC, TPR><<<q8r_grid(n_out, kThreads / TPR), kThreads, smem, s>>>(w, xq, y, n_in, n_out);
++}
++
++// lanes a row: a warp from 2,048 values, half a warp from 1,024 (STRATA_P100_Q8R_TPR=8/16/32 sets it for every row)
++int q8r_tpr(int n_in) {
++    static const int forced = [] {
++        const char* e = std::getenv("STRATA_P100_Q8R_TPR");
++        const int v = e ? std::atoi(e) : 0;
++        return v == 8 || v == 16 || v == 32 ? v : 0;
++    }();
++    if (forced) return forced;
++    return n_in >= 2048 ? 32 : n_in >= 1024 ? 16 : 8;
++}
++
++template <int TPR>
++void q8r_launch_nc(int nc, const uint8_t* w, const uint8_t* xq, float* y, int n_in, int n_out, cudaStream_t s) {
++    switch (nc) {
++        case 1: q8r_launch<1, TPR>(w, xq, y, n_in, n_out, s); break;
++        case 2: q8r_launch<2, TPR>(w, xq, y, n_in, n_out, s); break;
++        case 3: q8r_launch<3, TPR>(w, xq, y, n_in, n_out, s); break;
++        case 4: q8r_launch<4, TPR>(w, xq, y, n_in, n_out, s); break;
++        case 5: q8r_launch<5, TPR>(w, xq, y, n_in, n_out, s); break;
++        case 6: q8r_launch<6, TPR>(w, xq, y, n_in, n_out, s); break;
++        case 7: q8r_launch<7, TPR>(w, xq, y, n_in, n_out, s); break;
++        default: q8r_launch<8, TPR>(w, xq, y, n_in, n_out, s); break;
++    }
++}
++
++}  // namespace
++
++bool on() {
++    static const bool v = [] {
++        const char* e = std::getenv("STRATA_P100_GEMV");
++        if (e && e[0] == '0') return false;
++        if (e && e[0] == '1') return true;
++        int dev = 0, major = 0;
++        if (cudaGetDevice(&dev) != cudaSuccess || cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev) != cudaSuccess)
++            return false;
++        const bool yes = major == 6;
++        if (yes) std::fprintf(stderr, "strata-poly: P100 decode GEMVs on (BF16/F32 dense, the weights read once a window; STRATA_P100_GEMV=0 turns them off)\n");
++        return yes;
++    }();
++    return v;
++}
++
++bool gemv_bf16(const uint16_t* w, const float* x, float* y, int n_in, int n_out, int rows_per_x, int rows, void* stream) {
++    return gemv<uint16_t>(w, x, y, n_in, n_out, rows_per_x, rows, stream);
++}
++
++bool gemv_f32(const float* w, const float* x, float* y, int n_in, int n_out, int rows_per_x, int rows, void* stream) {
++    return gemv<float>(w, x, y, n_in, n_out, rows_per_x, rows, stream);
++}
++
++namespace {
++__global__ void zero_kernel(float* __restrict__ p, size_t n) {
++    for (size_t i = (size_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (size_t) gridDim.x * blockDim.x) p[i] = 0.f;
++}
++}  // namespace
++
++void zero_f32(float* p, size_t n, void* stream) {
++    if (n == 0) return;
++    const int grid = (int) std::min<size_t>((n + kThreads - 1) / kThreads, (size_t) sms() * 8);
++    zero_kernel<<<grid, kThreads, 0, (cudaStream_t) stream>>>(p, n);
++    check("p100 zero_f32");
++}
++
++bool q8r_on() {
++    static const bool v = [] {
++        const char* e = std::getenv("STRATA_P100_Q8R");
++        if (e && e[0] == '0') return false;
++        if (e && e[0] == '1') return true;
++        int dev = 0, major = 0;
++        if (cudaGetDevice(&dev) != cudaSuccess || cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev) != cudaSuccess)
++            return false;
++        const bool yes = major == 6;
++        if (yes) std::fprintf(stderr, "strata-poly: P100 Q8R on (Q8_0 dense matrices repacked in VRAM for the Pascal GEMV; STRATA_P100_Q8R=0 turns it off)\n");
++        return yes;
++    }();
++    return v;
++}
++
++bool q8r_takes(int n_in) { return n_in >= 256 && n_in % 256 == 0 && n_in <= 8192; }
++
++void q8r_repack(void* w, int n_in, int rows, void* stream) {
++    if (!q8r_takes(n_in) || rows < 1) throw std::logic_error("q8r_repack: unsupported shape");
++    const size_t rb = (size_t) (n_in / 32) * 34;
++    const int grid = std::max(1, std::min(rows, sms() * 16));
++    q8r_repack_kernel<<<grid, kThreads, rb, (cudaStream_t) stream>>>((uint8_t*) w, n_in, rows);
++    check("p100 q8r_repack");
++}
++
++void q8r_to_f32(const void* w, float* out, int n_in, int rows, void* stream) {
++    const size_t total = (size_t) rows * (size_t) (n_in / 4);
++    const int grid = (int) std::max<size_t>(1, std::min<size_t>((total + kThreads - 1) / kThreads, (size_t) sms() * 32));
++    q8r_f32_kernel<<<grid, kThreads, 0, (cudaStream_t) stream>>>((const uint8_t*) w, out, n_in, rows);
++    check("p100 q8r_to_f32");
++}
++
++void q8r_gemv(const void* w, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream) {
++    if (!q8r_takes(n_in) || ncols < 1) throw std::logic_error("q8r_gemv: unsupported shape");
++    const cudaStream_t s = (cudaStream_t) stream;
++    const auto* W = (const uint8_t*) w;
++    const auto* X = (const uint8_t*) x_q8_1;
++    // the columns a pass: as many as the block's shared memory holds (all 8 for rows up to 5,120 values)
++    const size_t col = (size_t) n_in * (q8r_xmad() ? 2 : 1) + (size_t) (n_in / 32) * sizeof(float);
++    const int fit = (int) std::min<size_t>(kQ8rMaxCols, kSmemMax / col);
++    const size_t xcol = (size_t) (n_in / 32) * 36;   // a column's Q8_1 bytes
++    for (int c0 = 0; c0 < ncols; c0 += fit) {
++        const int m = std::min(fit, ncols - c0);
++        const uint8_t* xc = X + (size_t) c0 * xcol;
++        float* yc = y + (size_t) c0 * (size_t) n_out;
++        const int tpr = q8r_tpr(n_in);
++        if (tpr == 32) q8r_launch_nc<32>(m, W, xc, yc, n_in, n_out, s);
++        else if (tpr == 16) q8r_launch_nc<16>(m, W, xc, yc, n_in, n_out, s);
++        else q8r_launch_nc<8>(m, W, xc, yc, n_in, n_out, s);
++    }
++    check("p100 q8r_gemv");
++}
++
++}  // namespace strata::poly::p100
+diff --git a/src/poly/p100_attn_test.cu b/src/poly/p100_attn_test.cu
+new file mode 100644
+index 0000000..20ab9cf
+--- /dev/null
++++ b/src/poly/p100_attn_test.cu
+@@ -0,0 +1,152 @@
++// src/poly/p100_attn_test.cu - inkling_attend_q8 (the Inkling2-P100 decode attention over a q8_0 cache, the bias
++// computed in place) against inkling_rel_table + inkling_attend (the kernels it replaces), on random caches the
++// shapes of Inkling-2-Mini's (24 heads, 8 KV heads, dim 128, 16 relative weights, extent 1024), sliding-window
++// rings and global layers, one token and windows of several, with and without the graphs' position array.  Prints the
++// largest difference and the time of both.  Needs a card; run by hand: poly_p100_attn_test
++#include "strata/poly/kernels.hpp"
++
++#include <cuda_fp16.h>
++#include <cuda_runtime.h>
++
++#include <algorithm>
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <random>
++#include <vector>
++
++using namespace strata::poly;
++
++namespace {
++
++void ck(cudaError_t e, const char* w) {
++    if (e != cudaSuccess) {
++        std::fprintf(stderr, "%s: %s\n", w, cudaGetErrorString(e));
++        std::exit(2);
++    }
++}
++
++template <typename T>
++T* up(const std::vector<T>& h) {
++    T* d = nullptr;
++    ck(cudaMalloc(&d, h.size() * sizeof(T) + 16), "malloc");
++    ck(cudaMemcpy(d, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice), "up");
++    return d;
++}
++
++std::mt19937 rng(77);
++
++struct Case {
++    const char* what;
++    bool swa;
++    long long pos;
++    int rows;
++    bool use_at;
++};
++
++}  // namespace
++
++int main() {
++    const int dim = 128, n_head = 24, kv = 8, n_rel = 16, n_extent = 1024, window = 1024, ring_rows = 1024 + 64;
++    const int max_splits = 64;
++    const float scale = 1.0f / std::sqrt((float) dim);
++    const Case cases[] = {
++        {"swa  pos 5 x1", true, 5, 1, false},        {"swa  pos 100 x1", true, 100, 1, false},
++        {"swa  pos 1000 x1", true, 1000, 1, false},  {"swa  pos 3000 x1 (ring)", true, 3000, 1, false},
++        {"swa  pos 3000 x4 (ring)", true, 3000, 4, false}, {"swa  pos 100 x1 at", true, 100, 1, true},
++        {"swa  pos 3000 x3 at", true, 3000, 3, true}, {"glob pos 100 x1", false, 100, 1, false},
++        {"glob pos 2000 x1", false, 2000, 1, false}, {"glob pos 5700 x1", false, 5700, 1, false},
++        {"glob pos 5700 x2 at", false, 5700, 2, true}, {"glob pos 20000 x1", false, 20000, 1, false},
++    };
++    std::normal_distribution<float> nd(0.f, 1.f);
++    std::uniform_int_distribution<int> qd(-127, 127);
++    std::uniform_real_distribution<float> sd(0.002f, 0.02f);
++    cudaStream_t st;
++    ck(cudaStreamCreate(&st), "stream");
++    int bad = 0;
++    for (const Case& c : cases) {
++        const long long rows_cache = c.swa ? ring_rows : c.pos + c.rows + 1;
++        const size_t kvw = (size_t) kv * dim, kvs = (size_t) kv * (dim / 32);
++        std::vector<int8_t> kc((size_t) rows_cache * kvw), vc(kc.size());
++        std::vector<uint16_t> ks((size_t) rows_cache * kvs), vs(ks.size());
++        for (auto& v : kc) v = (int8_t) qd(rng);
++        for (auto& v : vc) v = (int8_t) qd(rng);
++        for (auto& v : ks) { const __half h = __float2half(sd(rng)); std::memcpy(&v, &h, 2); }
++        for (auto& v : vs) { const __half h = __float2half(sd(rng)); std::memcpy(&v, &h, 2); }
++        std::vector<float> q((size_t) c.rows * n_head * dim), r((size_t) c.rows * n_head * n_rel),
++            rb((size_t) n_extent * n_rel), sk((size_t) c.rows * n_head);
++        for (auto& v : q) v = nd(rng) * 3.f;
++        for (auto& v : r) v = nd(rng) * 0.5f;
++        for (auto& v : rb) v = nd(rng) * 0.5f;
++        for (auto& v : sk) v = nd(rng);
++        int8_t *dkc = up(kc), *dvc = up(vc);
++        uint16_t *dks = up(ks), *dvs = up(vs);
++        float *dq = up(q), *dr = up(r), *drb = up(rb), *dsk = up(sk);
++        std::vector<long long> at((size_t) 2 * c.rows);
++        for (int t = 0; t < c.rows; ++t) { at[2 * t] = c.pos + t; at[2 * t + 1] = 0; }
++        long long* dat = up(at);
++        const size_t score_n = (size_t) c.rows * n_head * max_splits * (dim + 2);
++        float *score_old, *score_new, *table, *out_old, *out_new;
++        ck(cudaMalloc(&score_old, score_n * 4), "s");
++        ck(cudaMalloc(&score_new, score_n * 4), "s");
++        ck(cudaMalloc(&table, (size_t) c.rows * n_head * n_extent * 4), "t");
++        ck(cudaMalloc(&out_old, q.size() * 4), "o");
++        ck(cudaMalloc(&out_new, q.size() * 4), "o");
++        const Kvq8 k8{dkc, dks}, v8{dvc, dvs};
++        const int win = c.swa ? window : 0, ring = c.swa ? ring_rows : 0;
++        const long long* a = c.use_at ? dat : nullptr;
++        const int room = !c.use_at ? 0 : c.swa ? window + c.rows - 1 : (int) (c.pos + c.rows + 1000);
++        auto run_old = [&] {
++            inkling_rel_table(dr, drb, dsk, table, n_rel, n_extent, n_head, c.rows, st);
++            inkling_attend(dq, nullptr, nullptr, table, dsk, n_extent, c.pos, c.rows, score_old, 0, out_old, dim, n_head,
++                           kv, scale, st, win, ring, a, room, k8, v8, Kvq4{}, Kvq4{});
++        };
++        auto run_new = [&] {
++            if (!inkling_attend_q8(dq, k8, v8, dr, drb, n_rel, dsk, n_extent, c.pos, c.rows, score_new, max_splits,
++                                   out_new, dim, n_head, kv, scale, st, win, ring, a, room)) {
++                std::fprintf(stderr, "inkling_attend_q8 refused the case\n");
++                std::exit(2);
++            }
++        };
++        run_old();
++        run_new();
++        ck(cudaStreamSynchronize(st), "run");
++        std::vector<float> yo(q.size()), yn(q.size());
++        ck(cudaMemcpy(yo.data(), out_old, yo.size() * 4, cudaMemcpyDeviceToHost), "down");
++        ck(cudaMemcpy(yn.data(), out_new, yn.size() * 4, cudaMemcpyDeviceToHost), "down");
++        double worst = 0, ref = 0;
++        bool finite = true;
++        for (size_t i = 0; i < yo.size(); ++i) {
++            worst = std::max(worst, (double) std::fabs(yo[i] - yn[i]));
++            ref = std::max(ref, (double) std::fabs(yo[i]));
++            finite = finite && std::isfinite(yn[i]);
++        }
++        const double rel = worst / std::max(ref, 1e-30);
++        const bool ok = finite && rel < 1e-4;
++        bad += ok ? 0 : 1;
++        cudaEvent_t e0, e1;
++        cudaEventCreate(&e0);
++        cudaEventCreate(&e1);
++        const int iters = 200;
++        cudaEventRecord(e0, st);
++        for (int i = 0; i < iters; ++i) run_old();
++        cudaEventRecord(e1, st);
++        cudaEventSynchronize(e1);
++        float ms_old = 0;
++        cudaEventElapsedTime(&ms_old, e0, e1);
++        cudaEventRecord(e0, st);
++        for (int i = 0; i < iters; ++i) run_new();
++        cudaEventRecord(e1, st);
++        cudaEventSynchronize(e1);
++        float ms_new = 0;
++        cudaEventElapsedTime(&ms_new, e0, e1);
++        std::printf("%-26s old (table + attend) %8.1f us   new %7.1f us   rel diff %.2e  %s\n", c.what,
++                    1000.0 * ms_old / iters, 1000.0 * ms_new / iters, rel, ok ? "PASS" : "FAIL");
++        cudaFree(dkc); cudaFree(dvc); cudaFree(dks); cudaFree(dvs); cudaFree(dq); cudaFree(dr); cudaFree(drb);
++        cudaFree(dsk); cudaFree(dat); cudaFree(score_old); cudaFree(score_new); cudaFree(table); cudaFree(out_old);
++        cudaFree(out_new);
++    }
++    std::printf(bad ? "\nFAILED %d\n" : "\nALL PASS\n", bad);
++    return bad ? 1 : 0;
++}
+diff --git a/src/poly/p100_gemv_test.cu b/src/poly/p100_gemv_test.cu
+new file mode 100644
+index 0000000..5b1ca38
+--- /dev/null
++++ b/src/poly/p100_gemv_test.cu
+@@ -0,0 +1,192 @@
++// src/poly/p100_gemv_test.cu - the P100 GEMVs (kernels_p100.cu) against a float64 host reference, and their speed.
++// Needs a card; run by hand: poly_p100_gemv_test
++#include "strata/poly/kernels_p100.hpp"
++
++#include <cuda_fp16.h>
++#include <cuda_runtime.h>
++
++#include <algorithm>
++#include <cmath>
++#include <cstdio>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <random>
++#include <vector>
++
++namespace {
++std::mt19937 rng(1234);
++uint16_t bf16(float f) { uint32_t u; std::memcpy(&u, &f, 4); return (uint16_t) ((u + 0x7fff + ((u >> 16) & 1)) >> 16); }
++float from_bf16(uint16_t h) { uint32_t u = (uint32_t) h << 16; float f; std::memcpy(&f, &u, 4); return f; }
++
++template <typename W>
++int run(int n_in, int n_out, int nt, bool bf) {
++    std::normal_distribution<float> nd(0.f, 1.f);
++    std::vector<W> w((size_t) n_in * n_out);
++    std::vector<float> wf(w.size()), x((size_t) nt * n_in), y((size_t) nt * n_out);
++    for (size_t i = 0; i < w.size(); ++i) {
++        const float v = nd(rng) * 0.05f;
++        if constexpr (sizeof(W) == 2) { w[i] = bf16(v); wf[i] = from_bf16(w[i]); }
++        else { w[i] = v; wf[i] = v; }
++    }
++    for (float& v : x) v = nd(rng);
++    W* dw; float *dx, *dy;
++    cudaMalloc(&dw, w.size() * sizeof(W)); cudaMalloc(&dx, x.size() * 4); cudaMalloc(&dy, y.size() * 4);
++    cudaMemcpy(dw, w.data(), w.size() * sizeof(W), cudaMemcpyHostToDevice);
++    cudaMemcpy(dx, x.data(), x.size() * 4, cudaMemcpyHostToDevice);
++    bool ok;
++    if constexpr (sizeof(W) == 2) ok = strata::poly::p100::gemv_bf16(dw, dx, dy, n_in, n_out, n_out, nt, nullptr);
++    else ok = strata::poly::p100::gemv_f32(dw, dx, dy, n_in, n_out, n_out, nt, nullptr);
++    if (!ok) { std::printf("%-6s %6d x %6d nt=%d: not taken\n", bf ? "bf16" : "f32", n_in, n_out, nt); return 1; }
++    cudaDeviceSynchronize();
++    cudaMemcpy(y.data(), dy, y.size() * 4, cudaMemcpyDeviceToHost);
++    double maxerr = 0, maxref = 0;
++    for (int t = 0; t < nt; ++t)
++        for (int o = 0; o < n_out; o += (n_out > 20000 ? 7 : 1)) {
++            double s = 0;
++            for (int i = 0; i < n_in; ++i) s += (double) wf[(size_t) o * n_in + i] * x[(size_t) t * n_in + i];
++            maxerr = std::max(maxerr, std::fabs(s - y[(size_t) t * n_out + o]));
++            maxref = std::max(maxref, std::fabs(s));
++        }
++    cudaEvent_t a, b;
++    cudaEventCreate(&a); cudaEventCreate(&b);
++    const int iters = n_out > 20000 ? 20 : 200;
++    cudaEventRecord(a);
++    for (int k = 0; k < iters; ++k) {
++        if constexpr (sizeof(W) == 2) strata::poly::p100::gemv_bf16(dw, dx, dy, n_in, n_out, n_out, nt, nullptr);
++        else strata::poly::p100::gemv_f32(dw, dx, dy, n_in, n_out, n_out, nt, nullptr);
++    }
++    cudaEventRecord(b); cudaEventSynchronize(b);
++    float ms = 0; cudaEventElapsedTime(&ms, a, b);
++    const double us = 1000.0 * ms / iters, gbs = (double) w.size() * sizeof(W) / (us * 1e3);
++    const bool pass = maxerr <= 1e-4 * maxref + 1e-5;
++    std::printf("%-6s %6d x %6d nt=%d: %8.1f us  %6.1f GB/s (weights once)  rel err %.2e  %s\n", bf ? "bf16" : "f32",
++                n_in, n_out, nt, us, gbs, maxerr / (maxref + 1e-30), pass ? "PASS" : "FAIL");
++    cudaFree(dw); cudaFree(dx); cudaFree(dy);
++    return pass ? 0 : 1;
++}
++// Q8R: random GGUF Q8_0 rows, repacked on the card; the floats must be the GGUF matrix's exactly, and the GEMV of
++// Q8_1 activations (quantized here as ggml's quantize_row_q8_1 does) within float rounding of a float64 product.
++int run_q8r(int n_in, int n_out, int nt) {
++    const int nb = n_in / 32;
++    const size_t rb = (size_t) nb * 34;
++    std::vector<uint8_t> w(rb * (size_t) n_out);
++    std::vector<float> wf((size_t) n_in * n_out);
++    std::uniform_int_distribution<int> qd(-127, 127);
++    std::uniform_real_distribution<float> dd(0.0005f, 0.004f);
++    for (int r = 0; r < n_out; ++r)
++        for (int b = 0; b < nb; ++b) {
++            uint8_t* blk = w.data() + (size_t) r * rb + (size_t) b * 34;
++            const __half h = __float2half(dd(rng));
++            std::memcpy(blk, &h, 2);
++            const float d = __half2float(h);
++            for (int j = 0; j < 32; ++j) {
++                const int8_t q = (int8_t) qd(rng);
++                blk[2 + j] = (uint8_t) q;
++                wf[(size_t) r * n_in + b * 32 + j] = d * (float) q;
++            }
++        }
++    // activations: normal with a few outliers, to Q8_1 blocks {half d, half s, int8 q[32]}
++    std::normal_distribution<float> nd(0.f, 1.f);
++    std::vector<uint8_t> xq((size_t) nt * nb * 36);
++    std::vector<double> xa((size_t) nt * n_in);
++    for (int t = 0; t < nt; ++t)
++        for (int b = 0; b < nb; ++b) {
++            float v[32], amax = 0.f;
++            for (int j = 0; j < 32; ++j) {
++                v[j] = nd(rng) * ((rng() % 61) == 0 ? 15.f : 1.f);
++                amax = std::max(amax, std::fabs(v[j]));
++            }
++            const float d = amax / 127.f, id = d ? 1.f / d : 0.f;
++            uint8_t* blk = xq.data() + ((size_t) t * nb + b) * 36;
++            int sum = 0;
++            const __half hd = __float2half(d);
++            for (int j = 0; j < 32; ++j) {
++                const int q = (int) std::lround(v[j] * id);
++                blk[4 + j] = (uint8_t) (int8_t) q;
++                sum += q;
++                xa[(size_t) t * n_in + b * 32 + j] = (double) __half2float(hd) * q;
++            }
++            const __half hs = __float2half(d * (float) sum);
++            std::memcpy(blk, &hd, 2);
++            std::memcpy(blk + 2, &hs, 2);
++        }
++    uint8_t *dw, *dx;
++    float *dy, *df;
++    cudaMalloc(&dw, w.size());
++    cudaMalloc(&dx, xq.size());
++    cudaMalloc(&dy, sizeof(float) * (size_t) nt * n_out);
++    cudaMalloc(&df, sizeof(float) * wf.size());
++    cudaMemcpy(dw, w.data(), w.size(), cudaMemcpyHostToDevice);
++    cudaMemcpy(dx, xq.data(), xq.size(), cudaMemcpyHostToDevice);
++    strata::poly::p100::q8r_repack(dw, n_in, n_out, nullptr);
++    strata::poly::p100::q8r_to_f32(dw, df, n_in, n_out, nullptr);
++    std::vector<float> back(wf.size());
++    cudaMemcpy(back.data(), df, back.size() * 4, cudaMemcpyDeviceToHost);
++    const bool exact = std::memcmp(back.data(), wf.data(), back.size() * 4) == 0;
++    strata::poly::p100::q8r_gemv(dw, dx, dy, n_in, n_out, nt, nullptr);
++    cudaDeviceSynchronize();
++    std::vector<float> y((size_t) nt * n_out);
++    cudaMemcpy(y.data(), dy, y.size() * 4, cudaMemcpyDeviceToHost);
++    double maxerr = 0, maxref = 0;
++    for (int t = 0; t < nt; ++t)
++        for (int o = 0; o < n_out; o += (n_out > 20000 ? 7 : 1)) {
++            double s = 0;
++            for (int i = 0; i < n_in; ++i) s += (double) wf[(size_t) o * n_in + i] * xa[(size_t) t * n_in + i];
++            maxerr = std::max(maxerr, std::fabs(s - y[(size_t) t * n_out + o]));
++            maxref = std::max(maxref, std::fabs(s));
++        }
++    // speed: the matrix copied to 4 places (more than L2 holds for the large ones), visited in turn
++    const int copies = 4;
++    uint8_t* dws;
++    cudaMalloc(&dws, w.size() * copies);
++    for (int c = 0; c < copies; ++c) cudaMemcpy(dws + c * w.size(), dw, w.size(), cudaMemcpyDeviceToDevice);
++    cudaEvent_t a, b;
++    cudaEventCreate(&a);
++    cudaEventCreate(&b);
++    const int iters = n_out > 20000 ? 20 : 200;
++    for (int k = 0; k < 3; ++k) strata::poly::p100::q8r_gemv(dws + (k % copies) * w.size(), dx, dy, n_in, n_out, nt, nullptr);
++    cudaEventRecord(a);
++    for (int k = 0; k < iters; ++k)
++        strata::poly::p100::q8r_gemv(dws + (k % copies) * w.size(), dx, dy, n_in, n_out, nt, nullptr);
++    cudaEventRecord(b);
++    cudaEventSynchronize(b);
++    float ms = 0;
++    cudaEventElapsedTime(&ms, a, b);
++    const double us = 1000.0 * ms / iters, gbs = (double) w.size() / (us * 1e3);
++    cudaEventRecord(a);
++    for (int k = 0; k < 20; ++k) strata::poly::p100::q8r_to_f32(dws + (k % copies) * w.size(), df, n_in, n_out, nullptr);
++    cudaEventRecord(b);
++    cudaEventSynchronize(b);
++    float ms2 = 0;
++    cudaEventElapsedTime(&ms2, a, b);
++    const bool pass = exact && maxerr <= 2e-5 * maxref + 1e-6;
++    uint64_t hy = 1469598103934665603ull;   // the outputs' bytes, to compare kernel forms across runs
++    for (size_t i = 0; i < y.size() * 4; ++i) hy = (hy ^ reinterpret_cast<const unsigned char*>(y.data())[i]) * 1099511628211ull;
++    std::printf("q8r    %6d x %6d nt=%d: %8.1f us  %6.1f GB/s  rel err %.2e  floats %s  to_f32 %.1f us  %s  hash %016llx\n",
++                n_in, n_out, nt, us, gbs, maxerr / (maxref + 1e-30), exact ? "exact" : "DIFFER", 1000.0 * ms2 / 20,
++                pass ? "PASS" : "FAIL", (unsigned long long) hy);
++    cudaFree(dw); cudaFree(dx); cudaFree(dy); cudaFree(df); cudaFree(dws);
++    return pass ? 0 : 1;
++}
++}  // namespace
++
++int main() {
++    int bad = 0;
++    const int shapes[][2] = {{2304, 6552}, {2304, 2048}, {3072, 2304}, {4608, 64}, {64, 4608}, {2304, 32},
++                             {2304, 24},   {2304, 384},  {2304, 201024}};
++    for (auto& sh : shapes)
++        for (int nt : {1, 2, 4, 8}) {
++            if (sh[1] > 20000 && nt > 4) continue;
++            bad += run<uint16_t>(sh[0], sh[1], nt, true);
++        }
++    for (int nt : {1, 4}) bad += run<float>(2304, 128, nt, false);
++    const int q8shapes[][2] = {{2304, 6528}, {2304, 5120}, {2304, 2048}, {3072, 2304}, {2304, 1024}, {2304, 201024}};
++    for (auto& sh : q8shapes)
++        for (int nt : {1, 2, 4, 8}) {
++            if (sh[1] > 20000 && nt > 2) continue;
++            bad += run_q8r(sh[0], sh[1], nt);
++        }
++    std::printf(bad ? "\nFAILED %d\n" : "\nALL PASS\n", bad);
++    return bad ? 1 : 0;
++}
+diff --git a/src/poly/p100_nvfp4_test.cu b/src/poly/p100_nvfp4_test.cu
+new file mode 100644
+index 0000000..ce264b5
+--- /dev/null
++++ b/src/poly/p100_nvfp4_test.cu
+@@ -0,0 +1,268 @@
++// src/poly/p100_nvfp4_test.cu - checks and times the quantized products strata-poly runs on a decode step
++// (Inkling2-P100 port): native_mmvq_slots / native_mmvq_ids / native_mmvq of NVFP4 (GGML type 40) and Q8_0 (type 8)
++// matrices the shapes of Inkling-2-Mini's experts and attention, against a float64 product of the same weights and
++// the same Q8_1 activations (the ones native_quantize_q8_1 made on the card).  Run it with STRATA_NVFP4_SM60=1 (the
++// Pascal NVFP4 kernel) and =0 (the kernel it replaces) to compare the two: both should PASS, the times differ.
++//
++//   poly_p100_nvfp4_test [iterations]
++#include "strata/kernels/native_mmvq.hpp"
++
++#include <cuda_runtime.h>
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <random>
++#include <vector>
++
++using namespace strata::kernels;
++
++namespace {
++
++void ck(cudaError_t e, const char* what) {
++    if (e != cudaSuccess) {
++        std::fprintf(stderr, "%s: %s\n", what, cudaGetErrorString(e));
++        std::exit(2);
++    }
++}
++
++float ue4m3(uint8_t x) {   // ggml_ue4m3_to_fp32 without its 0.5 (the doubled codes below take it)
++    if (x == 0 || x == 0x7F) return 0.0f;
++    const int e = (x >> 3) & 0xF, m = x & 7;
++    return e == 0 ? std::ldexp((float) m, -9) : std::ldexp(1.0f + (float) m / 8.0f, e - 7);
++}
++const int kv[16] = {0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12};   // E2M1, doubled (kvalues_mxfp4)
++
++float half_to_float(uint16_t h) {
++    const uint32_t s = (h >> 15) & 1, e = (h >> 10) & 0x1F, m = h & 0x3FF;
++    float v;
++    if (e == 0) v = std::ldexp((float) m, -24);
++    else if (e == 31) v = m ? NAN : INFINITY;
++    else v = std::ldexp(1.0f + (float) m / 1024.0f, (int) e - 15);
++    return s ? -v : v;
++}
++
++constexpr int kBlock = 36;   // block_nvfp4: d[4] UE4M3, qs[32]
++
++size_t row_bytes(int type, int n_in) { return type == 40 ? (size_t) n_in / 64 * kBlock : (size_t) n_in / 32 * 34; }
++
++// row r of an NVFP4 (dequantize_row_nvfp4) or a Q8_0 matrix with n_in values, as floats
++void dequant_row(int type, const uint8_t* row, int n_in, std::vector<double>& out) {
++    out.assign((size_t) n_in, 0.0);
++    if (type == 8) {
++        for (int b = 0; b < n_in / 32; ++b) {
++            uint16_t dh;
++            std::memcpy(&dh, row + (size_t) b * 34, 2);
++            const double d = half_to_float(dh);
++            for (int j = 0; j < 32; ++j) out[(size_t) b * 32 + j] = d * (double) (int8_t) row[(size_t) b * 34 + 2 + j];
++        }
++        return;
++    }
++    for (int b = 0; b < n_in / 64; ++b) {
++        const uint8_t* blk = row + (size_t) b * kBlock;
++        for (int s = 0; s < 4; ++s) {
++            const double d = 0.5 * (double) ue4m3(blk[s]);
++            for (int j = 0; j < 8; ++j) {
++                const uint8_t q = blk[4 + s * 8 + j];
++                out[(size_t) b * 64 + s * 16 + j] = d * kv[q & 0xF];
++                out[(size_t) b * 64 + s * 16 + j + 8] = d * kv[q >> 4];
++            }
++        }
++    }
++}
++
++void dequant_q8_1(const uint8_t* x, int n_in, std::vector<double>& out) {
++    out.assign((size_t) n_in, 0.0);
++    for (int b = 0; b < n_in / 32; ++b) {
++        const uint8_t* blk = x + (size_t) b * 36;
++        uint16_t dh;
++        std::memcpy(&dh, blk, 2);
++        const double d = half_to_float(dh);
++        for (int j = 0; j < 32; ++j) out[(size_t) b * 32 + j] = d * (double) (int8_t) blk[4 + j];
++    }
++}
++
++struct Case {
++    const char* what;
++    int type;   // 40 NVFP4, 8 Q8_0
++    int n_in, n_out, count;
++    int mode;   // 0 slots, 1 ids, 2 native_mmvq with `count` columns of one matrix
++};
++
++}  // namespace
++
++int main(int argc, char** argv) {
++    const int iters = argc > 1 ? std::atoi(argv[1]) : 30;
++    const char* env = std::getenv("STRATA_NVFP4_SM60");
++    std::printf("STRATA_NVFP4_SM60=%s\n", env ? env : "(unset)");
++    const Case cases[] = {
++        {"nvfp4 gate+up 2304->2304 x8 slots", 40, 2304, 2304, 8, 0},
++        {"nvfp4 down    1152->2304 x8 slots", 40, 1152, 2304, 8, 0},
++        {"nvfp4 gate+up 2304->2304 x1 single", 40, 2304, 2304, 1, 2},
++        {"nvfp4 down    1152->2304 x1 single", 40, 1152, 2304, 1, 2},
++        {"nvfp4 gate+up 2304->2304 x32 slots", 40, 2304, 2304, 32, 0},
++        {"nvfp4 down    1152->2304 x32 slots", 40, 1152, 2304, 32, 0},
++        {"nvfp4 gate+up 2304->2304 x8 ids", 40, 2304, 2304, 8, 1},
++        {"nvfp4 down    1152->2304 x8 ids", 40, 1152, 2304, 8, 1},
++        {"nvfp4 odd     1152->1000 x3 slots", 40, 1152, 1000, 3, 0},
++        {"nvfp4 odd       64->  37 x2 slots", 40, 64, 37, 2, 0},
++        {"nvfp4 gate+up 2304->2304 2 cols", 40, 2304, 2304, 2, 2},
++        {"q8_0 gate+up  2304->2304 x8 slots", 8, 2304, 2304, 8, 0},
++        {"q8_0 down     1152->2304 x8 slots", 8, 1152, 2304, 8, 0},
++        {"q8_0 attn q+g+rel 2304->6528 1 col", 8, 2304, 6528, 1, 2},
++        {"q8_0 attn q+g+rel 2304->6528 2 cols", 8, 2304, 6528, 2, 2},
++        {"q8_0 attn q+g+rel 2304->6528 4 cols", 8, 2304, 6528, 4, 2},
++        {"q8_0 attn q+g+rel 2304->6528 8 cols", 8, 2304, 6528, 8, 2},
++        {"q8_0 attn k+v 2304->2048 1 col", 8, 2304, 2048, 1, 2},
++        {"q8_0 attn out 3072->2304 1 col", 8, 3072, 2304, 1, 2},
++        {"q8_0 attn out 3072->2304 4 cols", 8, 3072, 2304, 4, 2},
++        {"q8_0 head 2304->201024 1 col", 8, 2304, 201024, 1, 2},
++    };
++    int n_mat = 40;   // distinct matrices, so the timed launches read HBM and not the 4 MB L2
++    std::mt19937 rng(1234);
++    bool all = true;
++    cudaStream_t st;
++    ck(cudaStreamCreate(&st), "stream");
++    for (const Case& c : cases) {
++        const size_t rb = row_bytes(c.type, c.n_in), mb = rb * (size_t) c.n_out;
++        n_mat = std::max<int>(2, std::min<int>(40, (int) ((600u << 20) / mb)));   // at most ~600 MB of weights
++        std::vector<uint8_t> hw((size_t) n_mat * mb);
++        for (size_t i = 0; i < hw.size(); ++i) hw[i] = (uint8_t) (rng() & 0xFF);
++        for (int m = 0; m < n_mat; ++m)
++            for (int r = 0; r < c.n_out; ++r) {
++                uint8_t* row = hw.data() + (size_t) m * mb + (size_t) r * rb;
++                if (c.type == 40) {   // the scales: UE4M3 exponents 1..12 (2^-6 .. 2^5), never 0x7F
++                    for (int b = 0; b < c.n_in / 64; ++b)
++                        for (int s = 0; s < 4; ++s) {
++                            const uint32_t e = 1 + rng() % 12, man = rng() % 8;
++                            row[(size_t) b * kBlock + s] = (uint8_t) ((e << 3) | man);
++                        }
++                } else {   // Q8_0: d a finite fp16 in 2^-10 .. 2^-4
++                    for (int b = 0; b < c.n_in / 32; ++b) {
++                        const uint16_t d = (uint16_t) (((5 + rng() % 7) << 10) | (rng() & 0x3FF));
++                        std::memcpy(row + (size_t) b * 34, &d, 2);
++                    }
++                }
++            }
++        uint8_t* dw = nullptr;
++        ck(cudaMalloc(&dw, hw.size()), "w");
++        ck(cudaMemcpy(dw, hw.data(), hw.size(), cudaMemcpyHostToDevice), "w up");
++        // activations: one column a slot, like the experts' tokens (normal values with a few outliers)
++        const int nx = c.count;   // slots: a column each; native_mmvq: `count` columns
++        std::vector<float> hx((size_t) nx * c.n_in);
++        std::normal_distribution<float> nd(0.f, 1.f);
++        for (size_t i = 0; i < hx.size(); ++i) hx[i] = nd(rng) * ((rng() % 97) == 0 ? 20.f : 1.f);
++        float* dx = nullptr;
++        ck(cudaMalloc(&dx, hx.size() * sizeof(float)), "x");
++        ck(cudaMemcpy(dx, hx.data(), hx.size() * sizeof(float), cudaMemcpyHostToDevice), "x up");
++        const size_t q8_row = native_q8_1_bytes(c.n_in);
++        uint8_t* dq = nullptr;
++        ck(cudaMalloc(&dq, q8_row * (size_t) nx), "q");
++        native_quantize_q8_1(dx, dq, c.n_in, nx, st);
++        float* dy = nullptr;
++        ck(cudaMalloc(&dy, sizeof(float) * (size_t) c.n_out * (size_t) c.count), "y");
++        ck(cudaMemset(dy, 0xFF, sizeof(float) * (size_t) c.n_out * (size_t) c.count), "y fill");
++        // the ids launch's table and picks: slot j is matrix ids[j]
++        std::vector<const void*> htab((size_t) n_mat);
++        for (int m = 0; m < n_mat; ++m) htab[(size_t) m] = dw + (size_t) m * mb;
++        const void** dtab = nullptr;
++        int32_t* dids = nullptr;
++        ck(cudaMalloc((void**) &dtab, sizeof(void*) * (size_t) n_mat), "tab");
++        ck(cudaMemcpy(dtab, htab.data(), sizeof(void*) * (size_t) n_mat, cudaMemcpyHostToDevice), "tab up");
++        ck(cudaMalloc(&dids, sizeof(int32_t) * 64), "ids");
++
++        // launch `pass` with the matrices starting at m0 (the timed passes move along the n_mat matrices)
++        std::vector<int32_t> hid(64);
++        const auto launch = [&](int m0) {
++            if (c.mode == 0) {
++                MmvqSlots sl{};
++                for (int j = 0; j < c.count; ++j) {
++                    sl.w[j] = dw + (size_t) ((m0 + j) % n_mat) * mb;
++                    sl.x[j] = dq + (size_t) j * q8_row;
++                    sl.y[j] = dy + (size_t) j * c.n_out;
++                }
++                if (!native_mmvq_slots(c.type, sl, c.count, c.n_in, c.n_out, st)) {
++                    std::fprintf(stderr, "native_mmvq_slots refused type %d\n", c.type);
++                    std::exit(2);
++                }
++            } else if (c.mode == 1) {
++                MmvqIds id{};
++                id.table = dtab;
++                id.ids = dids;
++                id.offset = 0;
++                id.x = dq;
++                id.x_stride = q8_row;
++                id.x_every = 1;
++                id.y = dy;
++                id.y_stride = (size_t) c.n_out;
++                if (!native_mmvq_ids(c.type, id, c.count, c.n_in, c.n_out, st)) {
++                    std::fprintf(stderr, "native_mmvq_ids refused type %d\n", c.type);
++                    std::exit(2);
++                }
++            } else {
++                native_mmvq(c.type, dw + (size_t) (m0 % n_mat) * mb, dq, dy, c.n_in, c.n_out, c.count, st);
++            }
++        };
++        for (int j = 0; j < c.count; ++j) hid[(size_t) j] = (int32_t) ((j * 7 + 3) % n_mat);
++        ck(cudaMemcpy(dids, hid.data(), sizeof(int32_t) * 64, cudaMemcpyHostToDevice), "ids up");
++
++        // correctness: m0 = 0
++        launch(0);
++        ck(cudaStreamSynchronize(st), "run");
++        std::vector<float> hy((size_t) c.n_out * (size_t) c.count);
++        ck(cudaMemcpy(hy.data(), dy, hy.size() * sizeof(float), cudaMemcpyDeviceToHost), "y down");
++        std::vector<uint8_t> hq(q8_row * (size_t) nx);
++        ck(cudaMemcpy(hq.data(), dq, hq.size(), cudaMemcpyDeviceToHost), "q down");
++        double worst = 0.0, scale = 0.0;
++        std::vector<double> wrow, xa;
++        for (int j = 0; j < c.count; ++j) {
++            const int m = c.mode == 1 ? hid[(size_t) j] : c.mode == 2 ? 0 : j % n_mat;
++            dequant_q8_1(hq.data() + (size_t) j * q8_row, c.n_in, xa);
++            for (int r = 0; r < c.n_out; ++r) {
++                dequant_row(c.type, hw.data() + (size_t) m * mb + (size_t) r * rb, c.n_in, wrow);
++                double ref = 0.0;
++                for (int i = 0; i < c.n_in; ++i) ref += wrow[(size_t) i] * xa[(size_t) i];
++                const double got = hy[(size_t) j * c.n_out + r];
++                worst = std::fmax(worst, std::fabs(got - ref));
++                scale = std::fmax(scale, std::fabs(ref));
++                if (!std::isfinite(got)) worst = INFINITY;
++            }
++        }
++        const double rel = worst / std::fmax(scale, 1e-30);
++        const bool ok = rel < 2e-5;
++        all = all && ok;
++
++        // speed: a pass per iteration, each on other matrices
++        cudaEvent_t a, b;
++        ck(cudaEventCreate(&a), "ev");
++        ck(cudaEventCreate(&b), "ev");
++        const int step = c.mode == 2 ? 1 : c.count;
++        for (int w = 0; w < 3; ++w) launch(w * step);
++        ck(cudaEventRecord(a, st), "rec");
++        for (int it = 0; it < iters; ++it) launch((it + 3) * step);
++        ck(cudaEventRecord(b, st), "rec");
++        ck(cudaEventSynchronize(b), "sync");
++        float ms = 0.f;
++        ck(cudaEventElapsedTime(&ms, a, b), "elapsed");
++        const double us = 1000.0 * (double) ms / iters;
++        const double bytes = (double) mb * (double) (c.mode == 2 ? 1 : c.count);   // native_mmvq reads one matrix
++        unsigned long long hh = 1469598103934665603ull;   // the outputs' bytes, to compare kernel forms across runs
++        for (size_t i = 0; i < hy.size() * sizeof(float); ++i)
++            hh = (hh ^ reinterpret_cast<const unsigned char*>(hy.data())[i]) * 1099511628211ull;
++        std::printf("%-38s %8.1f us %7.1f GB/s  rel err %.2e  %s  hash %016llx\n", c.what, us, bytes / (us * 1e3), rel,
++                    ok ? "PASS" : "FAIL", hh);
++        cudaEventDestroy(a);
++        cudaEventDestroy(b);
++        cudaFree(dw);
++        cudaFree(dx);
++        cudaFree(dq);
++        cudaFree(dy);
++        cudaFree(dtab);
++        cudaFree(dids);
++    }
++    std::printf("\n%s\n", all ? "ALL PASS" : "SOME FAILED");
++    return all ? 0 : 1;
++}
+diff --git a/src/poly/p100_small_test.cu b/src/poly/p100_small_test.cu
+new file mode 100644
+index 0000000..9ef0ea7
+--- /dev/null
++++ b/src/poly/p100_small_test.cu
+@@ -0,0 +1,125 @@
++// src/poly/p100_small_test.cu - the Inkling2-P100 port's small per-token kernels on their own: inkling_mix and
++// inkling_control_prep at Inkling-2-Mini's shapes (2,304 values, 6 streams), timed inside a CUDA graph of many
++// calls (as the decode step runs them), with a hash of every output's bytes.  The kernel forms are chosen by
++// environment variables read once, so a form is compared by running this once per form and comparing the hashes:
++//   (none)                   mix v3, control_prep in two blocks
++//   STRATA_INKLING_MIX2=1    the two-launch mix of job 015
++//   STRATA_INKLING_MIX1=1    the original one-block mix
++//   STRATA_INKLING_CPREP1=1  the one-block control_prep
++// Needs a card; run by hand: poly_p100_small_test
++#include "strata/poly/kernels.hpp"
++
++#include <cuda_runtime.h>
++
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <random>
++#include <vector>
++
++using namespace strata::poly;
++
++namespace {
++
++void ck(cudaError_t e, const char* w) {
++    if (e != cudaSuccess) {
++        std::fprintf(stderr, "%s: %s\n", w, cudaGetErrorString(e));
++        std::exit(2);
++    }
++}
++
++std::mt19937 rng(91);
++
++float* up_random(size_t n, float scale) {
++    std::vector<float> h(n);
++    std::normal_distribution<float> nd(0.0f, scale);
++    for (auto& v : h) v = nd(rng);
++    float* d = nullptr;
++    ck(cudaMalloc(&d, n * sizeof(float)), "malloc");
++    ck(cudaMemcpy(d, h.data(), n * sizeof(float), cudaMemcpyHostToDevice), "up");
++    return d;
++}
++
++uint64_t hash_of(const float* d, size_t n) {
++    std::vector<float> h(n);
++    ck(cudaMemcpy(h.data(), d, n * sizeof(float), cudaMemcpyDeviceToHost), "down");
++    uint64_t x = 1469598103934665603ull;
++    const auto* b = reinterpret_cast<const unsigned char*>(h.data());
++    for (size_t i = 0; i < n * sizeof(float); ++i) x = (x ^ b[i]) * 1099511628211ull;
++    return x;
++}
++
++template <typename F>
++float time_graph(cudaStream_t st, int calls, F&& f) {
++    cudaGraph_t g;
++    cudaGraphExec_t ge;
++    ck(cudaStreamBeginCapture(st, cudaStreamCaptureModeGlobal), "capture");
++    for (int i = 0; i < calls; ++i) f();
++    ck(cudaStreamEndCapture(st, &g), "end capture");
++    ck(cudaGraphInstantiate(&ge, g, nullptr, nullptr, 0), "instantiate");
++    ck(cudaGraphLaunch(ge, st), "warm");
++    ck(cudaStreamSynchronize(st), "sync");
++    cudaEvent_t e0, e1;
++    cudaEventCreate(&e0);
++    cudaEventCreate(&e1);
++    const int reps = 5;
++    cudaEventRecord(e0, st);
++    for (int r = 0; r < reps; ++r) cudaGraphLaunch(ge, st);
++    cudaEventRecord(e1, st);
++    ck(cudaEventSynchronize(e1), "time");
++    float ms = 0.0f;
++    cudaEventElapsedTime(&ms, e0, e1);
++    cudaGraphExecDestroy(ge);
++    cudaGraphDestroy(g);
++    cudaEventDestroy(e0);
++    cudaEventDestroy(e1);
++    return ms * 1000.0f / float(reps * calls);
++}
++
++}  // namespace
++
++int main() {
++    const int n_embd = 2304, streams = 6;
++    cudaStream_t st;
++    ck(cudaStreamCreate(&st), "stream");
++    const int max_rows = 300;
++    float* r = up_random(size_t(max_rows) * streams * n_embd, 3.0f);
++    float* q = up_random(size_t(4) * n_embd, 0.05f);
++    float* out = nullptr;
++    ck(cudaMalloc(&out, size_t(4) * max_rows * n_embd * sizeof(float)), "malloc out");
++    struct M { int slots, queries; };
++    const M ms[] = {{2, 1}, {3, 1}, {4, 1}, {5, 1}, {3, 3}, {5, 3}, {2, 4}};
++    const int rows_list[] = {1, 4, 300};
++    for (int rows : rows_list)
++        for (const M& m : ms) {
++            MixSlots sl;
++            for (int k = 0; k < 6; ++k) sl.s[k] = k;
++            auto call = [&] { inkling_mix(r, streams, sl, m.slots, q, m.queries, out, n_embd, rows, 1e-6f, st); };
++            ck(cudaMemsetAsync(out, 0, size_t(4) * max_rows * n_embd * sizeof(float), st), "clear");
++            call();
++            ck(cudaStreamSynchronize(st), "mix");
++            const uint64_t h = hash_of(out, size_t(m.queries) * rows * n_embd);
++            const float us = time_graph(st, rows == 300 ? 20 : 200, call);
++            std::printf("mix   slots=%d queries=%d rows=%3d: %7.2f us  hash %016llx\n", m.slots, m.queries, rows, us,
++                        (unsigned long long) h);
++        }
++    float* cur = up_random(size_t(max_rows) * n_embd, 2.0f);
++    float* msg = up_random(size_t(max_rows) * n_embd, 0.5f);
++    float* cat = nullptr;
++    ck(cudaMalloc(&cat, size_t(2) * max_rows * n_embd * sizeof(float)), "malloc cat");
++    for (int rows : rows_list) {
++        auto call = [&] { inkling_control_prep(cur, msg, cat, n_embd, rows, 1e-6f, st); };
++        call();
++        ck(cudaStreamSynchronize(st), "prep");
++        const uint64_t h = hash_of(cat, size_t(2) * rows * n_embd);
++        const float us = time_graph(st, rows == 300 ? 20 : 200, call);
++        std::printf("cprep rows=%3d: %7.2f us  hash %016llx\n", rows, us, (unsigned long long) h);
++    }
++    // the floor: a graph of empty-ish launches (one block, and nine blocks of 256 threads)
++    {
++        auto call = [&] { ck(cudaMemsetAsync(out, 0, 4, st), "memset"); };
++        std::printf("floor memset4: %7.2f us\n", time_graph(st, 200, call));
++    }
++    std::printf("done\n");
++    return 0;
++}
+diff --git a/src/poly/runtime.hpp b/src/poly/runtime.hpp
+index 60162a2..1c2ea1a 100644
+--- a/src/poly/runtime.hpp
++++ b/src/poly/runtime.hpp
+@@ -20,6 +20,11 @@
+ namespace strata::poly {
+ 
+ constexpr uint32_t kTypeF32 = 0, kTypeBF16 = 30;
++// Inkling2-P100 port: a Q8_0 dense matrix repacked in VRAM for the Pascal GEMV (p100::q8r_*; not a GGML type).
++constexpr uint32_t kTypeQ8R = 0x10008;
++// The largest matrix lin() converts to floats for a prompt batch's GEMM (its scratch is that big): an output head
++// of 200K rows is not one of them (its prompt rows are one at a time; 32 rows or more of it go 4 or 8 at a time).
++constexpr size_t kWfMaxValues = size_t(64) << 20;
+ constexpr int kMaxUsed = 32;
+ constexpr int kSumRows = 32;        // routed experts one launch adds into their tokens' rows (ScaledRows)
+ constexpr int kSlots = 32;          // the most cached experts one launch multiplies (kernels::MmvqSlots), = kSumRows:

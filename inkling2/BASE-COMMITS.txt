@@ -1,0 +1,2 @@
+PolyStrata fork: https://github.com/KurrynDev13/PolyStrata-Inkling2 at 0336b27 ("docs(inkling2): add UD-Q8_K_XL benchmark measurements ...")
+llama.cpp pinned by that fork: 3cf03257f219afbe7334045ff7c6a06ac68c627d ("CUDA: enable sparse fa for qwen4 (#28770)")
