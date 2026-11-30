@@ -10,66 +10,44 @@ There are two setups:
 
 | Folder | Model | Engine | Speed on this machine |
 | --- | --- | --- | --- |
-| `inkling2/` | Inkling-2-Mini, Unsloth UD-Q8_K_XL | PolyStrata fork + P100 patches | 52 tok/s decode (short prompt), 46-47 tok/s after a 5.7K-token prompt, 364 tok/s prompt reading |
-| `smart-iq3s/` | Qwen3.8-Flash-Next IQ3_S (ISTA-DASLab GSQ-RCO) | Strata 0.2.11 + sm_60 kernels | see `smart-iq3s/notes/` |
+| `inkling2/` | Inkling-2-Mini, ISTA-DASLab GSQ-RCO IQ3_S (+ DFlash 2) | PolyStrata fork + P100 kernels & FP16 prefill | 55–80 tok/s decode, 378–532 tok/s prompt reading (5.6K–90K) |
+| `smart-iq3s/` | Swift 1.5 Qwen3.8-Flash-Next IQ3_S_G8 (UkisAI GSQ-RCO) & UD-Q5_K_XL | Strata 0.2.11 + sm_60 kernels | ~46–80 tok/s decode (62.3 median across tasks with DFlash 2), ~400 tok/s prompt |
 
-`llama-swap-config.yaml` is the whole llama-swap config both are served from. The API key is not in it: it is read
-from the environment (`${env.STRATA_KEY}`). The folder was checked for the key before it was made.
+`llama-swap-config.yaml` is the whole llama-swap config both are served from (`smart`, `smart-q5`, `smart-abliterated`, and `inkling`). The API key is not in it: it is read from the environment (`${env.STRATA_KEY}`).
 
-## inkling2/ - Inkling-2-Mini Q8 on the P100
+## `inkling2/` - Inkling-2-Mini IQ3_S on the P100
+
+Updated from the earlier UD-Q8_K_XL setup to **ISTA-DASLab GSQ-RCO IQ3_S** with **DFlash 2** speculative decoding, **FP16 split-K prefill (`cublasHgemmStridedBatched`)**, and **long-context `q8_0` decode attention (`inkling_attend_fd_q8_kernel`)**.
 
 - `polystrata-inkling2-p100.patch`: every change to
-  [KurrynDev13/PolyStrata-Inkling2](https://github.com/KurrynDev13/PolyStrata-Inkling2) at `0336b27`. Apply it with
-  `git apply` from the repo root.
-- `llama.cpp-sm60-xmad-dp4a.patch`: a change to the llama.cpp copy the fork builds its prompt kernels from (commit in
-  `BASE-COMMITS.txt`). On sm_60, `ggml_cuda_dp4a` becomes prmt sign-extension plus four XMAD.S16. The integers are the
-  same, and prompt reading went from 323 to 363 tok/s.
-- `build-flags.txt`: the CMake cache entries of the build. The flags that matter are `CMAKE_CUDA_ARCHITECTURES=60`
-  and `STRATA_EXPERIMENTAL_SM60=ON`.
-- `run/inkling-q8.json`: the run config (served by `serve/server.py --engine strata`). Its args are
-  `--max-context 32768 --threads 20 --kv q8_0`, and there is no draft model.
-- `bin/inkling-launch`: the launcher llama-swap calls. It waits until the GPU and RAM are free, then starts the
-  server on the P100 only.
-- `llama-swap/inkling-entry.yaml`: the model entry.
-- `tools/requant_p100.py SRC DST attn`: makes the model file the setup serves from the original UD-Q8_K_XL. It
-  stores the BF16 attention, the output head and the 4 BF16 expert layers as Q8_0.
-- `tools/topk_compare.py`: the quality check. It compares teacher-forced top-40 probabilities of two runs.
-- `REPORT.md`: what changed, what was measured, what was tried and not kept, and where the time still goes.
+  [KurrynDev13/PolyStrata-Inkling2](https://github.com/KurrynDev13/PolyStrata-Inkling2) at `fb9880ff` (see `BASE-COMMITS.txt`). Apply it with `git apply` from the repo root. Includes:
+  - `src/kernels/cuda/slots_sm60.cuh` and `src/kernels/cuda/kq_dense_sm60.cuh` (Pascal XMAD/shared-memory kernels + column-group fix).
+  - `src/poly/hgemm_sm60.{hpp,cu}` (`STRATA_POLY_HGEMM_SM60=1`: FP16 prompt prefill via `cublasHgemmStridedBatched` for batches `>= 896` tokens).
+  - `inkling_attend_fd_q8_kernel` (`STRATA_INK_ATTN_FD=1`) and `STRATA_INK_ATTN_ROWS=256` for long-context decode and prompt attention.
+  - DFlash 2 drafter support (`STRATA_INK_DF2_FULL=1`, `STRATA_INK_DF2_SPLIT=0`) and Inkling 2 reasoning effort levels (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`).
+- `llama.cpp-sm60-xmad-dp4a.patch`: sm_60 `ggml_cuda_dp4a` using PRMT sign-extension + four `XMAD.S16` instructions on the pinned llama.cpp commit (`3cf03257f2`).
+- `llama-dflash2-inkling.patch`: llama.cpp DFlash 2 patch for Inkling 2.
+- `build-flags.txt`: CMake cache entries (`CMAKE_CUDA_ARCHITECTURES=60`, `STRATA_EXPERIMENTAL_SM60=ON`).
+- `run/inkling-iq3s.json`: current served run config (`--max-context 131072 --kv q8_0 --prompt-batch 2048 --window 4` with `inkling2-dflash2-Q8_0.gguf`). `run/inkling-q8.json` is kept from the earlier Q8 setup.
+- `bin/inkling-launch`: llama-swap launcher script.
+- `llama-swap/inkling-entry.yaml`: the `inkling` model entry.
+- `tools/`: `cli.sh`, `forced.sh`, `tok.py`, `topk_compare.py`, `fix_dflash2_vocab.py`, `requant_p100.py`, `gguf_summary.py`, `apply_overlays.sh`, `job-lib.sh`.
+- `REPORT.md` and `NOTES-2026-11-29-prefill.md`: full IQ3_S, DFlash 2, and FP16 prefill benchmarks and KL parity measurements.
 
-Kernel switches, all environment variables:
-- `STRATA_P100_GEMV=0`, `STRATA_NVFP4_SM60=0`, `STRATA_P100_Q8R=0`, `STRATA_P100_Q8R2=0`: turn the Pascal GEMVs off.
-- `STRATA_INKLING_ATTN_OLD=1`, `STRATA_INKLING_MIX1=1` / `MIX2=1`, `STRATA_INKLING_CPREP1=1`,
-  `STRATA_INKLING_QKVR_OLD=1`, `STRATA_INKLING_CONV_STREAM_OLD=1`: go back to the fork's kernels.
+## `smart-iq3s/` - Swift 1.5 Qwen3.8-Flash-Next IQ3_S_G8 & Q5 on Strata 0.2.11
 
-Measured slower and left opt-in:
-- `STRATA_NVFP4_SM60=2` (VMAD) and `=3` (table).
-- `STRATA_Q8_0_SM60=1`.
-- `STRATA_INKLING_MIX4=1`.
+Updated from ISTA-DASLab Qwen3.8-Flash-Next IQ3_S to **UkisAI Swift 1.5 Qwen3.8-Flash-Next IQ3_S_G8** (with linear-attention matrices in `Q8_0` and DFlash 2 drafting at `--draft-conf 0.8`), plus updated P100 optimizations across `smart`, `smart-q5`, and `smart-abliterated`:
 
-The kernels that replace the fork's small kernels give bit-for-bit the same output; this was checked on the
-original model file. Against the unmodified engine, top-1 agreement is 97-98% and KL is about 0.004. The two runs
-already differ that much from each other because of which experts the CPU computes.
-
-## smart-iq3s/ - Qwen3.8-Flash-Next IQ3_S on Strata 0.2.11
-
-- `strata-0.2.11-p100.patch`: every change to the Strata 0.2.11 release tree (`diff -ruN` against the unpacked
-  release tarball). It holds:
-  - the sm_60 kernels: `iq_gu_sm60.cuh`, `kq_sm60.cuh`, `kq_dense_sm60.cuh` and the DeepSeek `ds4_q5k_sm60.cuh`;
-  - the changes in `iq_kernels.cu`, `native_mmvq.cu`, `native_router.cu`, the CPU IQ rows and the Qwen engine;
-  - the parity checks under `tools/` and the server changes.
-
-  `CHANGED-FILES.txt` lists the files. Build directories, the venv, logs and the vendored `third_party/llama.cpp`
-  are left out; that last one is a plain copy, not a git checkout.
-- `build-flags.txt`: the CMake cache entries of `build-sm60`. Again `CMAKE_CUDA_ARCHITECTURES=60` and
-  `STRATA_EXPERIMENTAL_SM60=ON`.
-- `run/smart-iq3s-0211-kvres.json`: the run config.
-  - It turns on these switches: `STRATA_KQ_DENSE_SM60`, `STRATA_IQ_GU_SM60`, `STRATA_IQ_DOWN_SM60`,
-    `STRATA_Q2_DOWN_SM60`, `STRATA_CPU_IQ_ALL_EXACT1`, `STRATA_Q2_BITPLANE`.
-  - It sets `--kv int8 --kv-resident 32768 --spec 4 --spec-min-p 0.65` and a 20 GiB conversation cache.
-- `llama-swap/smart-entry.yaml`: the entry. Its env adds `STRATA_PATTN_SM60=1`, `STRATA_DENSE_F32=1`,
-  `STRATA_ADAPT_OVERLAP=1`, `STRATA_ADAPT_OVERLAP_RESIDENT=1` and `STRATA_EXCHANGE_ROTATE=1`.
-- `bin/strata-launch-0211`: the launcher llama-swap calls.
-- `notes/`: earlier write-ups, including `Strata-P100-speedups.md` (October, Strata 0.2.4.1) with
-  `strata-p100-patches.diff`, the patch set that report describes.
+- `strata-0.2.11-p100.patch`: full `diff -ruN` against the pristine Strata 0.2.11 release tree. Includes:
+  - sm_60 kernels: `iq_gu_sm60.cuh`, `kq_sm60.cuh`, `kq_dense_sm60.cuh` (with column-group fix), `kq_expert_sm60.cuh`, and `ds4_q5k_sm60.cuh`.
+  - Prefill & attention updates: `src/prefill/gemm.cu`, `src/prefill/prefill.cpp`, `src/kernels/cuda/qsa_pattn.cu`, `src/kernels/cuda/dflash2.cu`, `src/kernels/cuda/fused_gr.cu`, `src/kernels/cuda/verify_kernels.cu`.
+  - Parity & benchmark tools under `tools/` and `serve/` updates.
+  - `CHANGED-FILES.txt` lists all added/modified files.
+- `build-flags.txt`: CMake cache entries of `build-sm60` (`CMAKE_CUDA_ARCHITECTURES=60`, `STRATA_EXPERIMENTAL_SM60=ON`).
+- `run/swift-iq3s-g8.json`: current served `smart` config (Swift 1.5 IQ3_S_G8, `--kv int8 --kv-resident 32768 --spec 6 --draft dflash2 --draft-conf 0.8 --pcie-frac 0.22 --pool-workers 13`, `STRATA_HGEMM_SM60=3`, `STRATA_GR_V3=1`, `STRATA_PATTN_SM60=1`, `STRATA_QFUSE=1`, `STRATA_SELECT_SIMT=2`, etc.).
+- `run/smart-q5.json` and `run/smart-q5-abl.json`: updated `UD-Q5_K_XL` configs (`STRATA_KQ_EXPERT_SM60=1`, `STRATA_KQ256=1`, `STRATA_HGEMM_SM60=2`, `--pcie-frac 0.08`, `--pool-workers 13`). `run/smart-iq3s-0211-kvres.json` is kept from the earlier ISTA IQ3_S setup.
+- `llama-swap/smart-entry.yaml`: the `smart` model entry.
+- `bin/strata-launch-0211` and `bin/strata-p100-os-tune.sh`: launcher and Linux/PCIe/sysctl tuning helper.
+- `notes/`: `Swift-1.5-G8-REPORT.md` (quality & speed vs Smart IQ3_S), `Swift-1.5-DFlash2-AB.md` (drafter A/B sweep), plus earlier `Strata-P100-speedups.md` and `Strata-smart-Q4-notes.md`.
 
 Paths in the configs are this machine's (`/home/test/...`, `/mnt/models/...`); change them for yours.

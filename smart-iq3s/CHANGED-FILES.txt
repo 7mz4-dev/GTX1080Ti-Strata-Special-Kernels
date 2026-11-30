@@ -2,33 +2,47 @@ Files pristine/CMakeLists.txt and current/CMakeLists.txt differ
 Files pristine/include/strata/artifact/gguf_reader.hpp and current/include/strata/artifact/gguf_reader.hpp differ
 Files pristine/include/strata/core/family_layout.hpp and current/include/strata/core/family_layout.hpp differ
 Files pristine/include/strata/core/native_dense.hpp and current/include/strata/core/native_dense.hpp differ
-Only in current: run-deepseek-v4.1-flash-ist-das-1.75bpw.sh
+Files pristine/include/strata/prefill/gemm.hpp and current/include/strata/prefill/gemm.hpp differ
+Files pristine/include/strata/prefill/prefill.hpp and current/include/strata/prefill/prefill.hpp differ
 Files pristine/serve/server.py and current/serve/server.py differ
-Only in current/serve: test_promise_retry.py
+Files pristine/serve/web/app.js and current/serve/web/app.js differ
 Files pristine/src/core/native_dense.cpp and current/src/core/native_dense.cpp differ
 Files pristine/src/dsv41/ds4_gg_cpu.cpp and current/src/dsv41/ds4_gg_cpu.cpp differ
 Files pristine/src/dsv41/ds4_gguf.cu and current/src/dsv41/ds4_gguf.cu differ
 Files pristine/src/dsv41/ds4_iq.cu and current/src/dsv41/ds4_iq.cu differ
 Files pristine/src/dsv41/ds4_model.cu and current/src/dsv41/ds4_model.cu differ
-Only in current/src/dsv41: ds4_q5k_sm60.cuh
 Files pristine/src/dsv41/vendor/exl3.cu and current/src/dsv41/vendor/exl3.cu differ
 Files pristine/src/dsv41/vendor/exl3_legacy.cu and current/src/dsv41/vendor/exl3_legacy.cu differ
 Files pristine/src/kernels/cpu/iq_avx2.cpp and current/src/kernels/cpu/iq_avx2.cpp differ
 Files pristine/src/kernels/cpu/iq_avx2_rows.inl and current/src/kernels/cpu/iq_avx2_rows.inl differ
+Files pristine/src/kernels/cpu/kq_avx2.cpp and current/src/kernels/cpu/kq_avx2.cpp differ
 Files pristine/src/kernels/cpu/native_expert.cpp and current/src/kernels/cpu/native_expert.cpp differ
-Only in current/src/kernels/cuda: iq_gu_sm60.cuh
+Files pristine/src/kernels/cuda/dflash2.cu and current/src/kernels/cuda/dflash2.cu differ
+Files pristine/src/kernels/cuda/fused_gr.cu and current/src/kernels/cuda/fused_gr.cu differ
 Files pristine/src/kernels/cuda/iq_kernels.cu and current/src/kernels/cuda/iq_kernels.cu differ
-Only in current/src/kernels/cuda: kq_dense_sm60.cuh
-Only in current/src/kernels/cuda: kq_sm60.cuh
 Files pristine/src/kernels/cuda/native_mmvq.cu and current/src/kernels/cuda/native_mmvq.cu differ
 Files pristine/src/kernels/cuda/native_router.cu and current/src/kernels/cuda/native_router.cu differ
+Files pristine/src/kernels/cuda/qsa_pattn.cu and current/src/kernels/cuda/qsa_pattn.cu differ
+Files pristine/src/kernels/cuda/verify_kernels.cu and current/src/kernels/cuda/verify_kernels.cu differ
 Files pristine/src/kernels/native_expert_bench.cpp and current/src/kernels/native_expert_bench.cpp differ
+Files pristine/src/kernels/native_expert_parity.cpp and current/src/kernels/native_expert_parity.cpp differ
+Files pristine/src/kernels/qsa_pattn_parity.cpp and current/src/kernels/qsa_pattn_parity.cpp differ
+Files pristine/src/prefill/gemm.cu and current/src/prefill/gemm.cu differ
+Files pristine/src/prefill/prefill.cpp and current/src/prefill/prefill.cpp differ
+Files pristine/src/program/generate.cpp and current/src/program/generate.cpp differ
 Files pristine/src/qwen35/q36_engine.cu and current/src/qwen35/q36_engine.cu differ
 Files pristine/src/qwen35/q36_kernels.cuh and current/src/qwen35/q36_kernels.cuh differ
 Files pristine/src/qwen35/q36ref.cu and current/src/qwen35/q36ref.cu differ
+Files pristine/tools/q8_sm60_check.cu and current/tools/q8_sm60_check.cu differ
+Only in current: run-deepseek-v4.1-flash-ist-das-1.75bpw.sh
+Only in current/serve: test_promise_retry.py
+Only in current/src/dsv41: ds4_q5k_sm60.cuh
+Only in current/src/kernels/cuda: iq_gu_sm60.cuh
+Only in current/src/kernels/cuda: kq_dense_sm60.cuh
+Only in current/src/kernels/cuda: kq_expert_sm60.cuh
+Only in current/src/kernels/cuda: kq_sm60.cuh
 Only in current: strata-deepseek-v4.1-flash-ist-das-1.75bpw.json
 Only in current/tests/dsv41: set_bench_sm60.cpp
-Only in current/third_party: llama.cpp
 Only in current/tools: compare_models.py
 Only in current/tools: ds4_q5k_sm60_check.cu
 Only in current/tools: floor.py
@@ -40,4 +54,3 @@ Only in current/tools: kq_sm60_q6d_check.cu
 Only in current/tools: kq_sm60_w_check.cu
 Only in current/tools: ppt_compare.py
 Only in current/tools: ppt_review_loop.py
-Files pristine/tools/q8_sm60_check.cu and current/tools/q8_sm60_check.cu differ

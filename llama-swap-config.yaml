@@ -1,7 +1,7 @@
-# llama-swap in front of Strata: port 8080. Smart (IQ3_S, fast) is preloaded; smart-q5 (UD-Q5_K_XL, max quality) and
+# llama-swap in front of Strata: port 8080. Smart (Swift 1.5 IQ3_S_G8) is preloaded; smart-q5 (UD-Q5_K_XL, max quality) and
 # smart-abliterated (Q5, huihui-ai) load on demand - one model at a time (the P100 and the RAM hold one).
 # Dedicated single-model setup.
-healthCheckTimeout: 600     # IQ3_S reads ~50 GB from a SATA SSD
+healthCheckTimeout: 600     # a cold start reads ~85 GB of model files
 startPort: 10001
 sendLoadingState: true      # chat apps show the loading progress in the thinking area during a switch
 unloadTimeout: 60           # give Strata time to release its page-locked memory before the next model starts
@@ -23,13 +23,13 @@ upstream:
 
 models:
   smart:
-    name: "Smart: Qwen3.8-Flash-Next IQ3_S (ISTA-DASLab GSQ-RCO)"
-    description: "Best quality (3.5-bit IQ3_S, matches the full model; 256K context, reads pictures). Uses ~85 GB of RAM."
-    # stock engine (revert): cmd: /home/test/.local/bin/strata-launch strata-iq3_s.json ${PORT}
-    # before 2026-11-06: cmd: /home/test/.local/bin/strata-launch /home/test/Strata-q36/smart-iq3s-p100.json ${PORT}
-    # before 2026-11-14 (--kv-grow: the K/V grew in VRAM and ran out near 115K tokens): cmd: /home/test/.local/bin/strata-launch-0211 /mnt/models/strata/run/smart-iq3s-0211.json ${PORT}
-    # now --kv-resident 32768: the K/V is in RAM, tested to 222K tokens on 2026-11-14 (~/strata-ctx-test/summary.txt)
-    cmd: /home/test/.local/bin/strata-launch-0211 /mnt/models/strata/run/smart-iq3s-0211-kvres.json ${PORT}
+    name: "Smart: Swift 1.5 Qwen3.8-Flash-Next IQ3_S_G8 (UkisAI GSQ-RCO)"
+    description: "UkisAI's Swift 1.5 fine-tune of Qwen3.8-Flash-Next (thinks shorter), IQ3_S with its linear-attention matrices in Q8_0. P100 kernels and settings. 256K context, reads pictures. Uses ~86 GB of RAM."
+    # since 2026-11-26: Swift 1.5 IQ3_S_G8 (files /mnt/models/strata-data/swift-g8; tests ~/swift-g8-test: same
+    # correctness and speed per token as the ISTA IQ3_S it replaced, 26% less time per task). Run config = the old
+    # Smart's with the model, pack, tokenizer and picture-encoder paths changed. Known issue checked: Strata #6503.
+    # before 2026-11-26: ISTA-DASLab Qwen3.8-Flash-Next IQ3_S (files moved to the Trash), run config smart-iq3s-0211-kvres.json
+    cmd: /home/test/.local/bin/strata-launch-0211 /mnt/models/strata/run/swift-g8/swift-iq3s-g8.json ${PORT}
     env:
       - "STRATA_ALLOWED_HOSTS=test.local,test"
       - "STRATA_ADAPT_OVERLAP=1"
@@ -40,6 +40,9 @@ models:
     aliases:
       - "q3"
       - "iq3"
+      - "g8"
+      - "swift"
+      - "swift-g8"
     ttl: 0
   smart-q5:
     name: "Smart Q5: Qwen3.8-Flash-Next UD-Q5_K_XL (Unsloth, max quality)"
@@ -78,16 +81,18 @@ models:
     ttl: 0
 
   inkling:
-    name: "Inkling-2-Mini Q8: Unsloth UD-Q8_K_XL (P100 build, PolyStrata)"
-    description: "Thinking Machines Lab's Inkling-2-Mini (looped MoE, 128 experts), Unsloth UD-Q8_K_XL with its attention and output head stored as Q8_0 for the P100. PolyStrata engine with P100 kernels. 32K context, text only, thinks before answering. ~50-52 tok/s decode, ~360 tok/s prompt (bench 2026-11-22). Uses ~17 GB of RAM."
-    # model: /mnt/models/inkling2/Inkling-2-Mini-UD-Q8_K_XL-p100attn.gguf (made from the original UD-Q8_K_XL by ~/Inkling2-P100/tools/requant_p100.py attn)
-    # engine, run config, notes: ~/Inkling2-P100 (bin/strata-poly, run/inkling-q8.json, REPORT.md); added 2026-11-22
-    cmd: /home/test/Inkling2-P100/bin/inkling-launch /home/test/Inkling2-P100/run/inkling-q8.json ${PORT}
+    name: "Inkling-2-Mini IQ3_S (ISTA-DASLab GSQ-RCO, P100 build)"
+    description: "Thinking Machines Lab's Inkling-2-Mini (looped MoE, 128 experts), ISTA-DASLab's GSQ-RCO IQ3_S (99.2% of the base model on their benchmarks). PolyStrata engine with P100 kernels and the DFlash 2 drafter, all experts in VRAM. 128K context, reads pictures (encoder on the CPU), thinks before answering (efforts off, minimal, low, medium, high, xhigh, max). Uses ~4 GB of RAM."
+    # added 2026-11-26: files on the SATA SSD (~/models-sata/inkling2), engine + notes ~/Inkling2-P100 (REPORT.md)
+    cmd: /home/test/Inkling2-P100/bin/inkling-launch /home/test/Inkling2-P100/run/inkling-iq3s.json ${PORT}
     env:
       - "STRATA_ALLOWED_HOSTS=test.local,test"
+      - "STRATA_LAUNCH_MIN_AVAIL_GB=16"
     aliases:
       - "inkling2"
-      - "inkling-q8"
+      - "inkling-iq3s"
+    metadata:
+      reasoning: [off, minimal, low, medium, high, xhigh, max]   # Inkling's own levels (0, 0.1, 0.2, 0.7, 0.9, 0.99, 0.99); read by the OpenCode sync
     ttl: 0
 
 hooks:

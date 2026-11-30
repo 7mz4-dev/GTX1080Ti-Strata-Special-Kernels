@@ -1,13 +1,14 @@
 models:
   inkling:
-    name: 'Inkling-2-Mini Q8: Unsloth UD-Q8_K_XL (P100 build, PolyStrata)'
-    description: Thinking Machines Lab's Inkling-2-Mini (looped MoE, 128 experts), Unsloth UD-Q8_K_XL with its attention and
-      output head stored as Q8_0 for the P100. PolyStrata engine with P100 kernels. 32K context, text only, thinks before
-      answering. ~50-52 tok/s decode, ~360 tok/s prompt (bench 2026-11-22). Uses ~17 GB of RAM.
-    cmd: /home/test/Inkling2-P100/bin/inkling-launch /home/test/Inkling2-P100/run/inkling-q8.json ${PORT}
+    name: "Inkling-2-Mini IQ3_S (ISTA-DASLab GSQ-RCO, P100 build)"
+    description: "Thinking Machines Lab's Inkling-2-Mini (looped MoE, 128 experts), ISTA-DASLab's GSQ-RCO IQ3_S (99.2% of the base model on their benchmarks). PolyStrata engine with P100 kernels and the DFlash 2 drafter, all experts in VRAM. 128K context, reads pictures (encoder on the CPU), thinks before answering (efforts off, minimal, low, medium, high, xhigh, max). Uses ~4 GB of RAM."
+    cmd: /home/test/Inkling2-P100/bin/inkling-launch /home/test/Inkling2-P100/run/inkling-iq3s.json ${PORT}
     env:
-    - STRATA_ALLOWED_HOSTS=test.local,test
+      - "STRATA_ALLOWED_HOSTS=test.local,test"
+      - "STRATA_LAUNCH_MIN_AVAIL_GB=16"
     aliases:
-    - inkling2
-    - inkling-q8
+      - "inkling2"
+      - "inkling-iq3s"
+    metadata:
+      reasoning: [off, minimal, low, medium, high, xhigh, max]
     ttl: 0
