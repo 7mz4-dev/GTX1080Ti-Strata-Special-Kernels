@@ -1,7 +1,6 @@
 # Inkling P100: prompt and decode speed-up, 2026-11-29/30
 
-Goal (user): do for Inkling what Gemini did for Smart/Qwen in Antigravity (session "Nvidia Tesla P100 Performance
-Optimization"): much faster prompt reading at long context, faster decode above 32K.
+Goal: bring the same FP16 prefill and long-context decode optimizations used on Smart/Qwen to Inkling: much faster prompt reading at long context, faster decode above 32K.
 
 ## State
 
@@ -46,7 +45,7 @@ Quality, teacher-forced after the prompt, against an FP32 reference (`STRATA_POL
    q8 cache, one block for all window rows x 3 heads of a KV head, a thread a key for the scores, the softmax
    rescaled once per 128-key tile. Used for spans >= 2,048 keys (`STRATA_INK_ATTN_FD_MIN`), i.e. the 8 global layers
    at long context; sliding-window layers keep the old kernel. 90K decode 37.0 -> 49.8 tok/s.
-5. `src/kernels/cuda/kq_dense_sm60.cuh` = Gemini's Qwen version (MAX_COLS 8, K-tiled Q8_0/IQ4_NL) + Inkling's lane
+5. `src/kernels/cuda/kq_dense_sm60.cuh` = the Qwen version (MAX_COLS 8, K-tiled Q8_0/IQ4_NL) + Inkling's lane
    switches. Parity: 148,480 outputs bitwise equal; served flags decode token-for-token like the served binary.
    With it `STRATA_INK_DF2_SPLIT=0` (the 8 draft rows in one launch; served has 4): +2% decode.
 

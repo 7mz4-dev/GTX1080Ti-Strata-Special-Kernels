@@ -11,7 +11,7 @@ There are two setups:
 | Folder | Model | Engine | Speed on this machine |
 | --- | --- | --- | --- |
 | `inkling2/` | Inkling-2-Mini, ISTA-DASLab GSQ-RCO IQ3_S (+ DFlash 2) | PolyStrata fork + P100 kernels & FP16 prefill | 55–80 tok/s decode, 378–532 tok/s prompt reading (5.6K–90K) |
-| `smart-iq3s/` | Swift 1.5 Qwen3.8-Flash-Next IQ3_S_G8 (UkisAI GSQ-RCO) & UD-Q5_K_XL | Strata 0.2.11 + sm_60 kernels | ~46–80 tok/s decode (62.3 median across tasks with DFlash 2), ~400 tok/s prompt |
+| `smart-iq3s/` | Swift 1.5 Qwen3.8-Flash-Next IQ3_S_G8 (UkisAI GSQ-RCO) & UD-Q5_K_XL | Strata 0.2.11 + sm_60 kernels | ~46–80 tok/s decode (62.3 median across tasks with DFlash 2), ~660 tok/s prompt |
 
 `llama-swap-config.yaml` is the whole llama-swap config both are served from (`smart`, `smart-q5`, `smart-abliterated`, and `inkling`). The API key is not in it: it is read from the environment (`${env.STRATA_KEY}`).
 
