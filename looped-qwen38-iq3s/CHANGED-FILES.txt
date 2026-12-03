@@ -1,0 +1,25 @@
+# Incremental changes on top of smart-iq3s/strata-0.2.11-p100.patch (looped-adapter-sm60.patch)
+
+## New files
+include/strata/kernels/loop_adapter.hpp
+src/kernels/cuda/loop_adapter.cu
+src/kernels/cuda/loop_adapter_sm60.cuh
+tools/loop_adapter_sm60_check.cu
+
+## Modified files (Looped Qwen3.8-Flash-Next + P100 sm_60 optimizations)
+CMakeLists.txt
+include/strata/core/verify.hpp
+include/strata/kernels/native_qsa_indexer.hpp
+include/strata/kernels/shared_expert.hpp
+src/core/conversation_state.cpp
+src/core/session.cpp
+src/core/verify.cpp
+src/kernels/cuda/shared_expert.cu
+src/prefill/prefill.cpp
+src/program/generate.cpp
+strata_control/user_args.py
+
+## Additional P100 sm_60 kernel updates included since smart-iq3s Nov 30 patch
+include/strata/kernels/dp4a.hpp
+src/kernels/cuda/iq_gu_sm60.cuh
+src/kernels/cuda/qsa_select.cu

@@ -44,6 +44,25 @@ models:
       - "swift"
       - "swift-g8"
     ttl: 0
+  smart-ista:
+    name: "Smart ISTA Looped: Looped-Qwen3.8-Flash-Next (T=2) IQ3_S"
+    description: "ISTA-DASLab's GSQ-RCO IQ3_S of Qwen3.8-Flash-Next with alesha-pro's Looped-Qwen3.8-Flash-Next T=2 recurrent-depth adapter (core [16,32), coda LoRAs), custom P100 sm_60 FP16 loop kernels, looped core-weighted expert cache, DFlash 2 drafter, int8 K/V, and PLE in RAM. 256K context, reads pictures. Uses ~86 GB of RAM."
+    cmd: /home/test/.local/bin/strata-launch-0211 /mnt/models/strata/run/ista-iq3s/ista-iq3s.json ${PORT}
+    env:
+      - "STRATA_ALLOWED_HOSTS=test.local,test"
+      - "STRATA_ADAPT_OVERLAP=1"
+      - "STRATA_ADAPT_OVERLAP_RESIDENT=1"
+      - "STRATA_EXCHANGE_ROTATE=1"
+      - "STRATA_DENSE_F32=1"
+      - "STRATA_PATTN_SM60=1"
+      - "STRATA_LOOP_SM60=1"
+      - "STRATA_LOOP_FP16=1"
+      - "STRATA_LOOP_PROFILE_WEIGHT=1.8"
+    aliases:
+      - "ista"
+      - "ista-iq3s"
+      - "looped"
+    ttl: 0
   smart-q5:
     name: "Smart Q5: Qwen3.8-Flash-Next UD-Q5_K_XL (Unsloth, max quality)"
     description: "Unsloth UD-Q5_K_XL, set for fidelity: fp16 K/V, no expert skipping, exact kernels, Q8_0 n-gram table read from the NVMe. 256K context, reads pictures. ~30 tok/s (25.6 slowest case, 29 at 128K, bench 2026-11-20). Uses ~112 GB of RAM."

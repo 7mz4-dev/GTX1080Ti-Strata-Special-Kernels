@@ -6,14 +6,15 @@ Everything here was measured on one machine:
 - **Software:** Ubuntu 24.04, CUDA 12.9.
 - **Serving:** the models are served one at a time through llama-swap.
 
-There are two setups:
+There are three setups:
 
 | Folder | Model | Engine | Speed on this machine |
 | --- | --- | --- | --- |
 | `inkling2/` | Inkling-2-Mini, ISTA-DASLab GSQ-RCO IQ3_S (+ DFlash 2) | PolyStrata fork + P100 kernels & FP16 prefill | 55–80 tok/s decode, 378–532 tok/s prompt reading (5.6K–90K) |
 | `smart-iq3s/` | Swift 1.5 Qwen3.8-Flash-Next IQ3_S_G8 (UkisAI GSQ-RCO) & UD-Q5_K_XL | Strata 0.2.11 + sm_60 kernels | ~46–80 tok/s decode (62.3 median across tasks with DFlash 2), ~660 tok/s prompt |
+| `looped-qwen38-iq3s/` | **Looped-Qwen3.8-Flash-Next (`T=2`)** IQ3_S (ISTA-DASLab GSQ-RCO + `alesha-pro` 268 MB adapter + DFlash 2) | Strata 0.2.11 + custom `sm_60` FP16 loop kernels | 33.2–51.5 tok/s decode (40.8 median / 41.6 avg), ~410–414 tok/s prompt (10K–18K) |
 
-`llama-swap-config.yaml` is the whole llama-swap config both are served from (`smart`, `smart-q5`, `smart-abliterated`, and `inkling`). The API key is not in it: it is read from the environment (`${env.STRATA_KEY}`).
+`llama-swap-config.yaml` is the whole llama-swap config these are served from (`smart`, `smart-ista`, `smart-q5`, `smart-abliterated`, and `inkling`). The API key is not in it: it is read from the environment (`${env.STRATA_KEY}`).
 
 ## `inkling2/` - Inkling-2-Mini IQ3_S on the P100
 
@@ -49,5 +50,17 @@ Updated from ISTA-DASLab Qwen3.8-Flash-Next IQ3_S to **UkisAI Swift 1.5 Qwen3.8-
 - `llama-swap/smart-entry.yaml`: the `smart` model entry.
 - `bin/strata-launch-0211` and `bin/strata-p100-os-tune.sh`: launcher and Linux/PCIe/sysctl tuning helper.
 - `notes/`: `Swift-1.5-G8-REPORT.md` (quality & speed vs Smart IQ3_S), `Swift-1.5-DFlash2-AB.md` (drafter A/B sweep), plus earlier `Strata-P100-speedups.md` and `Strata-smart-Q4-notes.md`.
+
+## `looped-qwen38-iq3s/` - Looped-Qwen3.8-Flash-Next (`T=2`) IQ3_S on Strata 0.2.11
+
+Adds [alesha-pro/Looped-Qwen3.8-Flash-Next](https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next) (268 MB recurrent-depth adapter running 2 passes over core layers `[16, 32)` + coda LoRAs on `[32, 40)`) to `smart-ista` with custom Tesla P100 (`sm_60`) loop-adapter kernels and zero quality loss vs the FP32 looped reference. Completely opt-in behind `--loop-adapter` so stock `smart` is unaffected.
+
+- **`README.md`**: step-by-step instructions to download the adapter, patch Strata 0.2.11, build for `sm_60`, configure standalone or `llama-swap`, and verify parity.
+- **`strata-0.2.11-p100-looped-full.patch`**: complete `-p1` patch against pristine Strata 0.2.11 (all P100 kernels + loop adapter).
+- **`looped-adapter-sm60.patch`**: incremental `-p1` patch on top of `smart-iq3s/strata-0.2.11-p100.patch` (includes `src/kernels/cuda/loop_adapter_sm60.cuh`, `src/kernels/cuda/loop_adapter.cu`, `include/strata/kernels/loop_adapter.hpp`, `STRATA_LOOP_PROFILE_WEIGHT`, plus the Dec 1 `dp4a.hpp` XMAD / `qsa_select.cu` HFMA2 `STRATA_SELECT_SIMT=3` / `iq_gu_sm60.cuh` updates).
+- **`src/`**: standalone copies of `loop_adapter.hpp`, `loop_adapter.cu`, and `loop_adapter_sm60.cuh` (11.2× faster CrossPassMixer on P100, prescaled FP16 2D adapter weights saving 123 MiB VRAM, fused multi-target LoRAs, cached unit `m_prev`, `cublasGemmEx` prefill).
+- **`run/ista-iq3s-looped.json`** & **`llama-swap/smart-ista-entry.yaml`**: served `smart-ista` config (`STRATA_LOOP_SM60=1`, `STRATA_LOOP_FP16=1`, `STRATA_LOOP_PROFILE_WEIGHT=1.8`, `--vram-reserve-mib 448` → `4,607` VRAM expert cache slots).
+- **`tools/`**: `loop_adapter_sm60_check.cu` (P100 microbenchmark & parity), `loop_bench.py`, and `compare_runs.py`.
+- **`REPORT.md`**: full P100 kernel design notes, `quant_quality.py` prefill/decode KL & PPL parity proof (`100.00%` prefill top-1 `KL 0.00267`; `97.08%` decode top-1 `KL 0.00717`, `PPL 4.071` vs ref `4.080`), 6-case floor speedups (`30.9 → 33.2` floor, `36.2 → 40.8` median, `38.3 → 41.6` avg tok/s), and ablations.
 
 Paths in the configs are this machine's (`/home/test/...`, `/mnt/models/...`); change them for yours.
