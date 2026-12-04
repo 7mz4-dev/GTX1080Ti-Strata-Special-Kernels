@@ -6,15 +6,25 @@ Everything here was measured on one machine:
 - **Software:** Ubuntu 24.04, CUDA 12.9.
 - **Serving:** the models are served one at a time through llama-swap.
 
-There are three setups:
+There are four setups (Strata setups built on top of [Niko1221/Strata](https://github.com/Niko1221/Strata) — full credit to Niko for the Strata engine and Qwen4 `q4_lite` support):
 
 | Folder | Model | Engine | Speed on this machine |
 | --- | --- | --- | --- |
+| `qwen4 35b a3b patches/` | **Qwen4-35B-A3B `UD-Q4_K_XL`** (Unsloth + compact `IQ4_NL` MTP + CPU vision) | Strata `0.2.25` (`q4_lite`) + custom `sm_60` XMAD/HFMA2 kernels | **86.5–111.2 tok/s decode** (**104.5 med / 102.8 avg** at 256K ctx), **1,014–1,087 tok/s prompt** |
 | `inkling2/` | Inkling-2-Mini, ISTA-DASLab GSQ-RCO IQ3_S (+ DFlash 2) | PolyStrata fork + P100 kernels & FP16 prefill | 55–80 tok/s decode, 378–532 tok/s prompt reading (5.6K–90K) |
 | `smart-iq3s/` | Swift 1.5 Qwen3.8-Flash-Next IQ3_S_G8 (UkisAI GSQ-RCO) & UD-Q5_K_XL | Strata 0.2.11 + sm_60 kernels | ~46–80 tok/s decode (62.3 median across tasks with DFlash 2), ~660 tok/s prompt |
 | `looped-qwen38-iq3s/` | **Looped-Qwen3.8-Flash-Next (`T=2`)** IQ3_S (ISTA-DASLab GSQ-RCO + `alesha-pro` 268 MB adapter + DFlash 2) | Strata 0.2.11 + custom `sm_60` FP16 loop kernels | 33.2–51.5 tok/s decode (40.8 median / 41.6 avg), ~410–414 tok/s prompt (10K–18K) |
 
-`llama-swap-config.yaml` is the whole llama-swap config these are served from (`smart`, `smart-ista`, `smart-q5`, `smart-abliterated`, and `inkling`). The API key is not in it: it is read from the environment (`${env.STRATA_KEY}`).
+`llama-swap-config.yaml` is the whole llama-swap config these are served from (`smart`, `smart-ista`, `smart-q5`, `smart-abliterated`, `inkling`, and `qwen4`). The API key is not in it: it is read from the environment (`${env.STRATA_KEY}`).
+
+## `qwen4 35b a3b patches/` - Qwen4-35B-A3B UD-Q4_K_XL on Strata 0.2.25 (Plug-and-Play)
+
+Plug-and-play Tesla P100 (`sm_60`) bundle for **[unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) (`UD-Q4_K_XL`)** on **[Niko1221/Strata](https://github.com/Niko1221/Strata) `v0.2.25`** at full 256K context (`262,144` tokens, `int8` KV streaming, PLE in RAM, compact 563 MiB `IQ4_NL` MTP drafter, and own-tower CPU vision):
+
+- **`setup_qwen4_p100.sh`** & **`README.md`**: one-command plug-and-play setup script + full manual guide with credits to Niko (`Niko1221/Strata`), Unsloth, and Qwen.
+- **`patches/`**: `strata-0.2.25-qwen4-p100-full.patch` (single-shot patch against `Niko1221/Strata` `v0.2.25` `781d7d5`), plus split `01-qwen4-upstream-prs-7774-7782-7783-7786.patch` and standalone 14-file `02-p100-sm60-q4lite-kernels.patch` (full-rate XMAD `dp4a`, `kq_dense_sm60.cuh` incl. `Q4_0` for `--mtp-q4 all`, `kq_expert_sm60.cuh` incl. `Q5_K`/`Q6_K`/`IQ4_NL`, generalized `LR=256` Pascal `HC_Q8`, `native_router_topk(256, 8)` wiring, `G=8` `qsa_pattn.cu` fix, and GP100 HFMA2 `STRATA_HGEMM_SM60=3` / `STRATA_SELECT_SIMT=3`).
+- **`profiles/expert-profile-qwen4-40x256.bin`**: pre-trained 40×256 expert routing profile (82 KB) for ~94–95% first-answer VRAM cache hit rate.
+- **`run/qwen4-35b-q4kxl.json`**, **`bin/`**, **`llama-swap/qwen4-entry.yaml`**, **`opencode/qwen4-opencode-snippet.json`**, **`tools/`**, and **`REPORT.md`**: portable tuned config (`STRATA_VERIFY_DEVICE_HITS=1 --pcie-frac 0`, `STRATA_SH_STREAM=1`, `STRATA_GR_Q8_SM60=3`, `STRATA_SPEC_COST=1`), OpenCode 256K snippet (`off`/`low`/`high`/`xhigh`), benchmark harness, and full KL/PPL quality report (`PPL 6.264` vs `6.344` stock GPU / `6.374` stock CPU).
 
 ## `inkling2/` - Inkling-2-Mini IQ3_S on the P100
 
