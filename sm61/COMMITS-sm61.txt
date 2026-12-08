@@ -1,0 +1,36 @@
+2606fb700 sm61-port: rebuild row widths N_/32 (was hardcoded 80) - fixes ring test
+3d0b74cd5 sm61-port: ring-test Qwen4 shapes from upstream patch 03 (test-only)
+c7beab458 sm61-port: Q6_K NCM=4 GPU rework from upstream patch 03 (kq_expert_sm60, parity green)
+075f3692e sm61-port: Q6_K CPU path from upstream patch 03 (q6k_dot, x4 AVX2, kq256/down wiring)
+68bddbf0a sm61-port: DFlash2 Q4 draft head (STRATA_DF2_HEAD_Q4) from upstream patch 03
+79bd6777c sm61-port: DFlash2 block-input tap plumbing from upstream patch 03 (hpp+prefill+generate only; single-GPU path)
+23807a4d7 sm61-port: DFlash2 attention parameterization (2/3): n_kv/gqa/n_heads through part x3 + merge + wrapper; Qwen4 nq=4, kvh=(gidx*4)/gqa, q idx row*NH_+gidx*4+g; Flash-Next byte-identical
+e4add0ec1 sm61-port: DFlash2 Qwen4 shape (1/3): gate accepts 16/2/2048; conv width N_/8; log path N_+N_/32
+ba24c757b Revert "sm61-port: cherry-pick upstream c0120dde4 (GU_NT512 16-warp decode kernels, opt-in)"
+7cef2cc43 sm61-port: cherry-pick upstream c0120dde4 (GU_NT512 16-warp decode kernels, opt-in)
+470cda1ee sm61-port: revert Q6_K NCM 4->3 (no gain measured)
+722778c90 sm61-port: Q6_K NCM 3->4 (porter take, matches Q4/Q5 unroll)
+7485aa516 sm61-port: cherry-pick upstream b569fd72 (I8_PASCAL_GRID opt-in sm61 tiles)
+e06956709 sm61-port: cap single-query topk eq_budget by cap (complete fe83/570e, fixes width>cap OOB)
+816a1f5bc sm61-port: STRATA_PF_SLOTCHECK names a refilled-while-in-flight staging slot (own wait under group_gather)
+6033357d4 sm61-port: STRATA_PF_COPYWHO names the faulting table upload (6 sites via copy_i32_who)
+b2bfd3274 sm61-port: device upload check ordered on m.cs (blocking D2H raced it)
+c121c0cf2 sm61-port: STRATA_PF_VALUES device-side upload bit-check
+d7430717a sm61-port: STRATA_STAGER_LAP gen-hole catcher (first-kRing live DMA)
+c7398586c sm61-port: STRATA_STAGER_LAP watermark-clobber catcher
+6cbb1feec sm61-port: STRATA_PF_VALUES MoE routing value validation (fail-fast 42)
+b74125fad sm61-port: remove KV probe prints (prefetch off by default, query hit null event)
+30379e113 sm61-port: STRATA_KV_RACE_PROBE consume-site event query
+eb957d5d9 sm61-port: STRATA_KV_PROBE page-table span proof print
+5b602ada5 sm61-port: GRP_SYNC per-site copy facts (slot/src, bounds)
+db77a3d52 sm61-port: GRP_SYNC device-wide sync+clear with copy-site facts
+304b034cd sm61-port: GRP_SYNC diagnostic (sync+clear before MoE grouping copy)
+da9e2e2bd sm61-port: pf_step FAIL-FAST diagnostic (name first erroring prefill step)
+f5d4d0673 sm61-port: size unfused QSA prefill rows for compiled geometry (16-head overrun fix)
+570e72e8e sm61-port: clamp topk emit width/cap + read bounds (fix #937-class IMA on long outputs)
+fe83be307 sm61-port: clamp steps counts in QSA block-topk selectors (fix #937-class IMA on long outputs)
+1298c0f21 sm61-port: clamp n_keep to n_max in GDN commit kernels (fix #937-class IMA on long outputs)
+5128a9b87 port: xmad2 as portable exact C (dp2a_lo semantics wrong on sm61)
+68272fe43 port: native dp2a for sm61 (xmad2), dp4a header already portable
+6930af7bc port: apply P100 sm60 kernels
+cd980fc96 port: apply upstream Qwen4 PRs
