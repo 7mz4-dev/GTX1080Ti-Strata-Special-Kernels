@@ -1,76 +1,97 @@
-# Strata / PolyStrata on one Tesla P100: settings, kernels and patches
+# GTX 1080 Ti Strata Special Kernels (sm_61)
 
-Everything here was measured on one machine:
-- **GPU:** Tesla P100-PCIE-16GB (GP100, sm_60: no dp4a, no tensor cores). A GTX 750 Ti in the same box is display only.
-- **CPU and RAM:** Xeon E5-2697 v3 (14 cores), 125 GiB RAM.
-- **Software:** Ubuntu 24.04, CUDA 12.9.
-- **Serving:** the models are served one at a time through llama-swap.
+Fast Qwen4-35B-A3B on an 11GB card. 256K context. Tested, logged, no magic.
 
-There are four setups (Strata setups built on top of [Niko1221/Strata](https://github.com/Niko1221/Strata) — full credit to Niko for the Strata engine and Qwen4 `q4_lite` support):
+Forked from `zzzprojectpage/P100-Strata-Special-Kernels` (Tesla P100 sm_60 groundwork). This fork is the sm_61 port: GTX 1080 Ti, native dp4a, SIMT attention. P100 files are removed in branch `sm61-1080ti`. Main stays untouched until you approve.
 
-| Folder | Model | Engine | Speed on this machine |
-| --- | --- | --- | --- |
-| `qwen4 35b a3b patches/` | **Qwen4-35B-A3B `UD-Q4_K_XL`** (Unsloth + compact `IQ4_NL` MTP + CPU vision) | Strata `0.2.25` (`q4_lite`) + custom `sm_60` XMAD/HFMA2 kernels | **86.5–111.2 tok/s decode** (**104.5 med / 102.8 avg** at 256K ctx), **1,014–1,087 tok/s prompt** |
-| `inkling2/` | Inkling-2-Mini, ISTA-DASLab GSQ-RCO IQ3_S (+ DFlash 2) | PolyStrata fork + P100 kernels & FP16 prefill | 55–80 tok/s decode, 378–532 tok/s prompt reading (5.6K–90K) |
-| `smart-iq3s/` | Swift 1.5 Qwen3.8-Flash-Next IQ3_S_G8 (UkisAI GSQ-RCO) & UD-Q5_K_XL | Strata 0.2.11 + sm_60 kernels | ~46–80 tok/s decode (62.3 median across tasks with DFlash 2), ~660 tok/s prompt |
-| `looped-qwen38-iq3s/` | **Looped-Qwen3.8-Flash-Next (`T=2`)** IQ3_S (ISTA-DASLab GSQ-RCO + `alesha-pro` 268 MB adapter + DFlash 2) | Strata 0.2.11 + custom `sm_60` FP16 loop kernels | 33.2–51.5 tok/s decode (40.8 median / 41.6 avg), ~410–414 tok/s prompt (10K–18K) |
+```mermaid
+flowchart LR
+  YOU["GTX 1080 Ti 11GB<br/>sm_61, 28 SMs"]
+  ENGINE["Strata sm61-port<br/>native dp4a + SIMT"]
+  MODEL["Qwen4-35B-A3B<br/>Omako IQ4_XS 19G + 11G PLE"]
+  YOU --> ENGINE --> MODEL
+```
 
-`llama-swap-config.yaml` is the whole llama-swap config these are served from (`smart`, `smart-ista`, `smart-q5`, `smart-abliterated`, `inkling`, and `qwen4`). The API key is not in it: it is read from the environment (`${env.STRATA_KEY}`).
+## Rig that proved it
 
-## `qwen4 35b a3b patches/` - Qwen4-35B-A3B UD-Q4_K_XL on Strata 0.2.25 (Plug-and-Play)
+- GPU: GTX 1080 Ti 11GB (sm_61). Stock clocks only. Memory 5508 MHz. Power cap 200W. No OC.
+- CPU/RAM: i7-10700K, 32GB RAM. SSD NVMe 2.3 GB/s.
+- Software: Debian 13, driver 580, CUDA 12.8 (CUDA 13 drops Pascal, stay on 12.x).
+- Engine: Strata `0.1.73` + `sm61-port` branch. One GPU server at a time, port 8100.
 
-Plug-and-play Tesla P100 (`sm_60`) bundle for **[unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) (`UD-Q4_K_XL`)** on **[Niko1221/Strata](https://github.com/Niko1221/Strata) `v0.2.25`** at full 256K context (`262,144` tokens, `int8` KV streaming, PLE in RAM, compact 563 MiB `IQ4_NL` MTP drafter, and own-tower CPU vision):
+## What works today
 
-- **`setup_qwen4_p100.sh`** & **`README.md`**: one-command plug-and-play setup script + full manual guide with credits to Niko (`Niko1221/Strata`), Unsloth, and Qwen.
-- **`patches/`**: `strata-0.2.25-qwen4-p100-full.patch` (single-shot patch against `Niko1221/Strata` `v0.2.25` `781d7d5`), plus split `01-qwen4-upstream-prs-7774-7782-7783-7786.patch` and standalone 14-file `02-p100-sm60-q4lite-kernels.patch` (full-rate XMAD `dp4a`, `kq_dense_sm60.cuh` incl. `Q4_0` for `--mtp-q4 all`, `kq_expert_sm60.cuh` incl. `Q5_K`/`Q6_K`/`IQ4_NL`, generalized `LR=256` Pascal `HC_Q8`, `native_router_topk(256, 8)` wiring, `G=8` `qsa_pattn.cu` fix, and GP100 HFMA2 `STRATA_HGEMM_SM60=3` / `STRATA_SELECT_SIMT=3`).
-- **`profiles/expert-profile-qwen4-40x256.bin`**: pre-trained 40×256 expert routing profile (82 KB) for ~94–95% first-answer VRAM cache hit rate.
-- **`run/qwen4-35b-q4kxl.json`**, **`bin/`**, **`llama-swap/qwen4-entry.yaml`**, **`opencode/qwen4-opencode-snippet.json`**, **`tools/`**, and **`REPORT.md`**: portable tuned config (`STRATA_VERIFY_DEVICE_HITS=1 --pcie-frac 0`, `STRATA_SH_STREAM=1`, `STRATA_GR_Q8_SM60=3`, `STRATA_SPEC_COST=1`), OpenCode 256K snippet (`off`/`low`/`high`/`xhigh`), benchmark harness, and full KL/PPL quality report (`PPL 6.264` vs `6.344` stock GPU / `6.374` stock CPU).
+- 256K context set. 232K prompt passed at ~783 tok/s.
+- 91K story passed 7 of 7 after memory reset to stock. Zero deaths.
+- Live model: Omako IQ4_XS trunk (19G) + IQ4_XS PLE (11G). Old UD pack deleted, 34.5GB freed.
+- Drafting: native MTP. 4K gate: MTP 61.2 tok/s beats DFlash2 56.6 tok/s (+8%). DFlash2 port kept in tree for tests, not live.
+- Prompt cache reuse: 1762/1766 tokens reused, 2896 ms down to 39 ms (~74x).
+- Uncensored option: same brain + 0.3 MB control vector (`project`, layers 1-39). Weights untouched. Switch ON/OFF.
 
-## `inkling2/` - Inkling-2-Mini IQ3_S on the P100
+## Quick start (1080 Ti)
 
-Updated from the earlier UD-Q8_K_XL setup to **ISTA-DASLab GSQ-RCO IQ3_S** with **DFlash 2** speculative decoding, **FP16 split-K prefill (`cublasHgemmStridedBatched`)**, and **long-context `q8_0` decode attention (`inkling_attend_fd_q8_kernel`)**.
+```bash
+# 1. Check card first (want 5508, no OC back)
+nvidia-smi --query-gpu=memory.memoryclock,power.cap --format=csv
 
-- `polystrata-inkling2-p100.patch`: every change to
-  [KurrynDev13/PolyStrata-Inkling2](https://github.com/KurrynDev13/PolyStrata-Inkling2) at `fb9880ff` (see `BASE-COMMITS.txt`). Apply it with `git apply` from the repo root. Includes:
-  - `src/kernels/cuda/slots_sm60.cuh` and `src/kernels/cuda/kq_dense_sm60.cuh` (Pascal XMAD/shared-memory kernels + column-group fix).
-  - `src/poly/hgemm_sm60.{hpp,cu}` (`STRATA_POLY_HGEMM_SM60=1`: FP16 prompt prefill via `cublasHgemmStridedBatched` for batches `>= 896` tokens).
-  - `inkling_attend_fd_q8_kernel` (`STRATA_INK_ATTN_FD=1`) and `STRATA_INK_ATTN_ROWS=256` for long-context decode and prompt attention.
-  - DFlash 2 drafter support (`STRATA_INK_DF2_FULL=1`, `STRATA_INK_DF2_SPLIT=0`) and Inkling 2 reasoning effort levels (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`).
-- `llama.cpp-sm60-xmad-dp4a.patch`: sm_60 `ggml_cuda_dp4a` using PRMT sign-extension + four `XMAD.S16` instructions on the pinned llama.cpp commit (`3cf03257f2`).
-- `llama-dflash2-inkling.patch`: llama.cpp DFlash 2 patch for Inkling 2.
-- `build-flags.txt`: CMake cache entries (`CMAKE_CUDA_ARCHITECTURES=60`, `STRATA_EXPERIMENTAL_SM60=ON`).
-- `run/inkling-iq3s.json`: current served run config (`--max-context 131072 --kv q8_0 --prompt-batch 2048 --window 4` with `inkling2-dflash2-Q8_0.gguf`). `run/inkling-q8.json` is kept from the earlier Q8 setup.
-- `bin/inkling-launch`: llama-swap launcher script.
-- `llama-swap/inkling-entry.yaml`: the `inkling` model entry.
-- `tools/`: `cli.sh`, `forced.sh`, `tok.py`, `topk_compare.py`, `fix_dflash2_vocab.py`, `requant_p100.py`, `gguf_summary.py`, `apply_overlays.sh`, `job-lib.sh`.
-- `REPORT.md` and `NOTES-2026-11-29-prefill.md`: full IQ3_S, DFlash 2, and FP16 prefill benchmarks and KL parity measurements.
+# 2. Build sm61 (from Strata 0.1.73 + sm61-port)
+cmake -S engine -B build-q4lite-sm61 -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CUDA_ARCHITECTURES=61
+cmake --build build-q4lite-sm61 --target strata -j
 
-## `smart-iq3s/` - Swift 1.5 Qwen3.8-Flash-Next IQ3_S_G8 & Q5 on Strata 0.2.11
+# 3. Serve (one server only, port 8100)
+cd strata-qwen4-src && setsid nohup env \
+  PYTHONPATH="$PWD/terminal:$PYTHONPATH" \
+  CUDA_DEVICE_ORDER=PCI_BUS_ID STRATA_ENGINE_STALL_S=0 \
+  LD_LIBRARY_PATH=/usr/local/cuda-12.8/lib64:${LD_LIBRARY_PATH} \
+  PATH=/usr/local/cuda-12.8/bin:${PATH} \
+  ./.venv/bin/python terminal/serve/server.py \
+  --engine strata \
+  --config strata-port/qwen4-35b-sm61.json \
+  --port 8100 > strata-port/strata-serve.log 2>&1 < /dev/null & disown
 
-Updated from ISTA-DASLab Qwen3.8-Flash-Next IQ3_S to **UkisAI Swift 1.5 Qwen3.8-Flash-Next IQ3_S_G8** (with linear-attention matrices in `Q8_0` and DFlash 2 drafting at `--draft-conf 0.8`), plus updated P100 optimizations across `smart`, `smart-q5`, and `smart-abliterated`:
+# 4. Check ready (wait 1-2 min, want loaded:true)
+curl -s http://127.0.0.1:8100/health
+```
 
-- `strata-0.2.11-p100.patch`: full `diff -ruN` against the pristine Strata 0.2.11 release tree. Includes:
-  - sm_60 kernels: `iq_gu_sm60.cuh`, `kq_sm60.cuh`, `kq_dense_sm60.cuh` (with column-group fix), `kq_expert_sm60.cuh`, and `ds4_q5k_sm60.cuh`.
-  - Prefill & attention updates: `src/prefill/gemm.cu`, `src/prefill/prefill.cpp`, `src/kernels/cuda/qsa_pattn.cu`, `src/kernels/cuda/dflash2.cu`, `src/kernels/cuda/fused_gr.cu`, `src/kernels/cuda/verify_kernels.cu`.
-  - Parity & benchmark tools under `tools/` and `serve/` updates.
-  - `CHANGED-FILES.txt` lists all added/modified files.
-- `build-flags.txt`: CMake cache entries of `build-sm60` (`CMAKE_CUDA_ARCHITECTURES=60`, `STRATA_EXPERIMENTAL_SM60=ON`).
-- `run/swift-iq3s-g8.json`: current served `smart` config (Swift 1.5 IQ3_S_G8, `--kv int8 --kv-resident 32768 --spec 6 --draft dflash2 --draft-conf 0.8 --pcie-frac 0.22 --pool-workers 13`, `STRATA_HGEMM_SM60=3`, `STRATA_GR_V3=1`, `STRATA_PATTN_SM60=1`, `STRATA_QFUSE=1`, `STRATA_SELECT_SIMT=2`, etc.).
-- `run/smart-q5.json` and `run/smart-q5-abl.json`: updated `UD-Q5_K_XL` configs (`STRATA_KQ_EXPERT_SM60=1`, `STRATA_KQ256=1`, `STRATA_HGEMM_SM60=2`, `--pcie-frac 0.08`, `--pool-workers 13`). `run/smart-iq3s-0211-kvres.json` is kept from the earlier ISTA IQ3_S setup.
-- `llama-swap/smart-entry.yaml`: the `smart` model entry.
-- `bin/strata-launch-0211` and `bin/strata-p100-os-tune.sh`: launcher and Linux/PCIe/sysctl tuning helper.
-- `notes/`: `Swift-1.5-G8-REPORT.md` (quality & speed vs Smart IQ3_S), `Swift-1.5-DFlash2-AB.md` (drafter A/B sweep), plus earlier `Strata-P100-speedups.md` and `Strata-smart-Q4-notes.md`.
+Uncensored run: same command, config `qwen4-35b-sm61-uncensored.json` (adds `--control-vector-scaled cvec:1.0 --cvec-mode project --control-vector-layer-range 1 39`). Stock brain + helper file. OFF = normal again.
 
-## `looped-qwen38-iq3s/` - Looped-Qwen3.8-Flash-Next (`T=2`) IQ3_S on Strata 0.2.11
+## Speed book (same files, temp 1.0)
 
-Adds [alesha-pro/Looped-Qwen3.8-Flash-Next](https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next) (268 MB recurrent-depth adapter running 2 passes over core layers `[16, 32)` + coda LoRAs on `[32, 40)`) to `smart-ista` with custom Tesla P100 (`sm_60`) loop-adapter kernels and zero quality loss vs the FP32 looped reference. Completely opt-in behind `--loop-adapter` so stock `smart` is unaffected.
+| Test | Result |
+|---|---|
+| 91K story, prefill | ~805 tok/s (old MTP pack wins long) |
+| 91K story, decode | ~62 tok/s, accept ~58% |
+| 4K story, decode | MTP 61.2 vs DFlash2 56.6 |
+| 232K prompt | pass, ~783 tok/s |
+| Repeat prompt | 74x faster (cache) |
+| New MTP Q8 sidecar | 4K win (+7%), 91K loss (-11%). Not live. |
 
-- **`README.md`**: step-by-step instructions to download the adapter, patch Strata 0.2.11, build for `sm_60`, configure standalone or `llama-swap`, and verify parity.
-- **`strata-0.2.11-p100-looped-full.patch`**: complete `-p1` patch against pristine Strata 0.2.11 (all P100 kernels + loop adapter).
-- **`looped-adapter-sm60.patch`**: incremental `-p1` patch on top of `smart-iq3s/strata-0.2.11-p100.patch` (includes `src/kernels/cuda/loop_adapter_sm60.cuh`, `src/kernels/cuda/loop_adapter.cu`, `include/strata/kernels/loop_adapter.hpp`, `STRATA_LOOP_PROFILE_WEIGHT`, plus the Dec 1 `dp4a.hpp` XMAD / `qsa_select.cu` HFMA2 `STRATA_SELECT_SIMT=3` / `iq_gu_sm60.cuh` updates).
-- **`src/`**: standalone copies of `loop_adapter.hpp`, `loop_adapter.cu`, and `loop_adapter_sm60.cuh` (11.2× faster CrossPassMixer on P100, prescaled FP16 2D adapter weights saving 123 MiB VRAM, fused multi-target LoRAs, cached unit `m_prev`, `cublasGemmEx` prefill).
-- **`run/ista-iq3s-looped.json`** & **`llama-swap/smart-ista-entry.yaml`**: served `smart-ista` config (`STRATA_LOOP_SM60=1`, `STRATA_LOOP_FP16=1`, `STRATA_LOOP_PROFILE_WEIGHT=1.8`, `--vram-reserve-mib 448` → `4,607` VRAM expert cache slots).
-- **`tools/`**: `loop_adapter_sm60_check.cu` (P100 microbenchmark & parity), `loop_bench.py`, and `compare_runs.py`.
-- **`REPORT.md`**: full P100 kernel design notes, `quant_quality.py` prefill/decode KL & PPL parity proof (`100.00%` prefill top-1 `KL 0.00267`; `97.08%` decode top-1 `KL 0.00717`, `PPL 4.071` vs ref `4.080`), 6-case floor speedups (`30.9 → 33.2` floor, `36.2 → 40.8` median, `38.3 → 41.6` avg tok/s), and ablations.
+Full log: `strata-port/plan-workspace/speed-ledger.md`. Every change logged. One change per restart. 91K gate before adopt.
 
-Paths in the configs are this machine's (`/home/test/...`, `/mnt/models/...`); change them for yours.
+## sm_61: all cards or only Ti?
+
+Code runs on **all sm_61**: GTX 1060, 1070, 1080, 1080 Ti, Titan Xp. Same dp4a path. No Ti-only trick.
+
+Size settings are **Ti-only**: 28 SMs, 11GB VRAM, `kv-resident 20480`, 256K ctx, reserve 768.
+Small cards: lower `kv-resident`, set `--max-context 64-128K`, raise reserve.
+Titan Xp 12GB: keep same or raise a bit.
+
+## Folders (after clean)
+
+- `sm61/` - sm61-port patches, build flags, 1080 Ti setup script
+- `run/` - live `qwen4-35b-sm61.json` + uncensored variant
+- `docs/` - speed ledger notes, 91K gate rules
+- Old P100 folders (`qwen4 35b a3b patches/`, `inkling2/`, `smart-iq3s/`, `looped-qwen38-iq3s/`) - deleted in this branch only
+
+## Credits
+
+- Niko / Strata engine + Qwen4 support.
+- `zzzprojectpage` P100 sm_60 groundwork (XMAD path, ring test idea, patch 03 taps).
+- Unsloth, Omako, ISTA-DASLab quants. `alesha-pro` control vector file.
+- All speed claims measured on the rig above. Same prompts. Temp 1.0.
+
+## Safety
+
+Uncensored answers more. You decide. Do not use for harm. I will not post for you. Reddit is read-only here.

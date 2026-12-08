@@ -1,6 +1,0 @@
-Upstream repository: https://github.com/Niko1221/Strata
-Base tag:            v0.2.25
-Base commit:         781d7d55abe30e99eb9394a8601f68536cf99f6c
-Upstream Qwen4 PRs:  #7774, #7782, #7783, #7786 (included in 01-qwen4-upstream-prs-7774-7782-7783-7786.patch)
-P100 sm_60 kernels:  02-p100-sm60-q4lite-kernels.patch (14 files under engine/)
-Combined full patch: strata-0.2.25-qwen4-p100-full.patch (apply directly onto v0.2.25 / 781d7d5)
