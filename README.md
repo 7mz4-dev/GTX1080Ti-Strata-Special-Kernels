@@ -48,16 +48,25 @@ xychart-beta
   bar [61.2, 56.6]
 ```
 
-### llama.cpp numbers (other rigs, not our card)
+### llama.cpp on the same card (GTX 1080 Ti 11GB, same model)
 
-For comparison. Published community figures, different hardware:
+Measured here, same Omako IQ4_XS trunk + IQ4_XS table, auto-fit offload:
+
+| Setup | Decode | Notes |
+|---|---|---|
+| Strata + MTP drafting (live) | ~53-61 tok/s | 4K story tests, temp 1.0 |
+| llama.cpp server (auto-fit, CPU+GPU) | ~33 tok/s | 500-token sample, reasoning on |
+
+So on this card Strata is roughly 2x llama.cpp for generation.
+llama.cpp used ~10.1GB VRAM (auto-fit) with the rest on CPU/RAM.
+
+### llama.cpp numbers elsewhere (other rigs, for context)
 
 | Rig | Engine | Model | Decode |
 |---|---|---|---|
 | RTX 5090 32GB + NVMe | llama.cpp | Qwen4-35B-A3B UD-IQ4_NL | 198-239 tok/s |
 | 24GB GPUs | llama.cpp | Qwen4-35B-A3B | ~130+ tok/s (with MTP) |
-| Mac 64GB (M5 Max) | llama.cpp | Qwen4-35B-A3B, table on SSD | ~120 tok/s |
-| Mac 64GB (M5 Max) | llama.cpp | Qwen4-35B-A3B, table in RAM | ~141 tok/s |
+| Mac 64GB (M5 Max) | llama.cpp | table on SSD / in RAM | ~120 / ~141 tok/s |
 
 Our 1080 Ti cannot match big cards. It wins on price: full 35B runs on an 11GB card from 2017.
 
