@@ -36,7 +36,7 @@ flowchart LR
 
 ## Requirements
 
-- GPU: GTX 1080 Ti 11GB (sm_61). Stock clocks required (memory 5508 MHz, 200W cap, no overclock).
+- GPU: GTX 1080 Ti 11GB (sm_61). Stock clocks required (memory 5508 MHz, 250W cap, no overclock).
 - CPU/RAM: 8+ cores, 32GB RAM recommended. Fast NVMe SSD (lookup table streams from disk).
 - Software: Linux, NVIDIA driver 580, CUDA 12.8 (CUDA 13 drops Pascal support).
 - Build: CMake 3.24+, Ninja, Python 3.10+ with `numpy` and `regex`.
