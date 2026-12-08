@@ -1,6 +1,6 @@
-# GTX 1080 Ti Strata Special Kernels (sm_61)
+# sm_61 Strata Special Kernels
 
-Run Qwen4-35B-A3B on a single 11GB GTX 1080 Ti with 256K context support.
+Tuned for the GTX 1080 Ti 11GB. Run Qwen4-35B-A3B with 256K context support.
 This is a community sm_61 port of the Strata inference engine: native Pascal
 integer math, SIMT attention paths, and 11GB-VRAM tuning, with measured results.
 
