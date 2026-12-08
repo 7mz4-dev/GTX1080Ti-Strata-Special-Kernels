@@ -11,6 +11,23 @@ flowchart LR
   GPU --> ENG --> MDL
 ```
 
+## Big thanks
+
+> This project would not exist without
+> [u/Relative-Ingenuity15](https://www.reddit.com/user/Relative-Ingenuity15/)
+> and his open work at
+> [zzzprojectpage/P100-Strata-Special-Kernels](https://github.com/zzzprojectpage/P100-Strata-Special-Kernels).
+> His P100 groundwork, published patches, and patient answers made this port possible.
+
+## Compatibility
+
+Works on **all sm_61 cards**: GTX 1060, 1070, 1080, 1080 Ti, Titan Xp.
+Same code path everywhere (native `dp4a`, SIMT attention). No Ti-only tricks.
+
+Tuning is for the **1080 Ti 11GB** (28 SMs, 256K context budget).
+Smaller cards: use a smaller context (64-128K), lower the resident KV budget,
+raise the VRAM reserve. Titan Xp 12GB can keep the defaults.
+
 ## Results (measured on GTX 1080 Ti)
 
 No estimates. Same prompts, fixed sampling, every run logged.
@@ -31,22 +48,18 @@ xychart-beta
   bar [61.2, 56.6]
 ```
 
-## Big thanks
+### llama.cpp numbers (other rigs, not our card)
 
-> This project would not exist without
-> [u/Relative-Ingenuity15](https://www.reddit.com/user/Relative-Ingenuity15/)
-> and his open work at
-> [zzzprojectpage/P100-Strata-Special-Kernels](https://github.com/zzzprojectpage/P100-Strata-Special-Kernels).
-> His P100 groundwork, published patches, and patient answers made this port possible.
+For comparison. Published community figures, different hardware:
 
-## Compatibility
+| Rig | Engine | Model | Decode |
+|---|---|---|---|
+| RTX 5090 32GB + NVMe | llama.cpp | Qwen4-35B-A3B UD-IQ4_NL | 198-239 tok/s |
+| 24GB GPUs | llama.cpp | Qwen4-35B-A3B | ~130+ tok/s (with MTP) |
+| Mac 64GB (M5 Max) | llama.cpp | Qwen4-35B-A3B, table on SSD | ~120 tok/s |
+| Mac 64GB (M5 Max) | llama.cpp | Qwen4-35B-A3B, table in RAM | ~141 tok/s |
 
-Works on **all sm_61 cards**: GTX 1060, 1070, 1080, 1080 Ti, Titan Xp.
-Same code path everywhere (native `dp4a`, SIMT attention). No Ti-only tricks.
-
-Tuning is for the **1080 Ti 11GB** (28 SMs, 256K context budget).
-Smaller cards: use a smaller context (64-128K), lower the resident KV budget,
-raise the VRAM reserve. Titan Xp 12GB can keep the defaults.
+Our 1080 Ti cannot match big cards. It wins on price: full 35B runs on an 11GB card from 2017.
 
 ## Get started
 
