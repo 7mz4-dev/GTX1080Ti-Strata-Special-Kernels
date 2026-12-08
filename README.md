@@ -15,6 +15,15 @@ flowchart LR
   GPU --> ENG --> MDL
 ```
 
+## Big thanks
+
+> This project would not exist without
+> [u/Relative-Ingenuity15](https://www.reddit.com/user/Relative-Ingenuity15/)
+> and his open work at
+> [zzzprojectpage/P100-Strata-Special-Kernels](https://github.com/zzzprojectpage/P100-Strata-Special-Kernels).
+> His P100 sm_60 groundwork, published patches, and patient answers made this
+> sm_61 port possible. All credit for the original idea goes to him.
+
 ## Highlights
 
 - 256K context configured; 232K-token prompts verified in testing.
