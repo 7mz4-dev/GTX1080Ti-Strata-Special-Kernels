@@ -44,10 +44,10 @@ No estimates. Same prompts, fixed sampling, every run logged.
 
 ```mermaid
 xychart-beta
-  title "Decode speed (tokens/s, higher is better)"
-  x-axis ["MTP (live)", "DFlash2 port"]
-  y-axis "tok/s" 0 --> 70
-  bar [61.2, 56.6]
+  title "Decode at 91K context, 2000 tokens (tokens/s)"
+  x-axis ["Before (generic experts)", "IQ4_XS expert kernels (live)"]
+  y-axis "tok/s" 0 --> 100
+  bar [74.9, 81.6]
 ```
 
 ### llama.cpp on the same card (GTX 1080 Ti 11GB, same model)
@@ -80,7 +80,7 @@ CMake 3.24+, Ninja, Python 3.10+. One server at a time on the GPU.
 **1. Check your card (want stock clocks, no overclock):**
 
 ```bash
-nvidia-smi --query-gpu=name,memory.memoryclock,power.cap --format=csv
+nvidia-smi --query-gpu=name,clocks.mem,power.limit --format=csv
 # want: memory 5508 MHz. Overclocks crash long prompts.
 ```
 
@@ -88,9 +88,10 @@ nvidia-smi --query-gpu=name,memory.memoryclock,power.cap --format=csv
 
 ```bash
 git clone https://github.com/Niko1221/Strata.git strata-qwen4
+git clone https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels.git
 cd strata-qwen4
 git checkout 781d7d5   # base this port was built on
-git apply /path/to/sm61/patches/strata-sm61-port.patch
+git apply ../sm_61-Strata-Special-Kernels/sm61/patches/strata-sm61-port.patch
 ```
 
 **3. Build for sm_61:**
@@ -98,7 +99,9 @@ git apply /path/to/sm61/patches/strata-sm61-port.patch
 ```bash
 cmake -S engine -B build-q4lite-sm61 -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_CUDA_ARCHITECTURES=61
+  -DCMAKE_CUDA_ARCHITECTURES=61 \
+  -DSTRATA_EXPERIMENTAL_SM60=ON \
+  -DSTRATA_GEOMETRY=q4_lite
 cmake --build build-q4lite-sm61 --target strata -j
 ```
 
@@ -108,7 +111,7 @@ Use any Qwen4-35B-A3B GGUF plus its lookup table (see `sm61/run/` for a
 working example config — edit the paths for your machine):
 
 ```bash
-python terminal/serve/server.py \
+python3 terminal/serve/server.py \
   --engine strata \
   --config sm61/run/qwen4-35b-sm61.json \
   --port 8100
