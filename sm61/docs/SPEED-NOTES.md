@@ -46,6 +46,11 @@ Sampling for all gates: temp 1.0, top_p 0.95, top_k 20, min_p 0.0
   removed — speed tie on CUDA, kept off (the post reports nondeterminism on HIP); STRATA_CVEC_FUSE=1 crashes
   sm61 prefill (gr_write invalid argument) — never enable on sm61;
   code-corpus draft vocab dead tie on code workloads (rejected).
+- Smaller draft vocabulary (32768 ids, top-frequency subset of the English
+  vocab): draft head read per step 44.5 -> 36.0 MiB; paired 2000-token decode
+  at 91K context 81.6 -> 91.0 tokens/s (+11.5%) with acceptance unchanged
+  (~76%). Adopted. Caveat: subset is biased to English+code frequency;
+  the full English vocab is safer for multilingual chat.
 - Prefill phase breakdown at 91K tokens: expert GEMMs 26%, GDN 20.5%
   (recurrence only 3.4%), attention projections+selection 19%.
   Host staging waits under 0.5% — copy ring depth is not the limit.

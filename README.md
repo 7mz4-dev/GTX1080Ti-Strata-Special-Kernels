@@ -37,14 +37,14 @@ No estimates. Same prompts, fixed sampling, every run logged.
 | Test | Result |
 |---|---|
 | Long prompt ingest (91K tokens) | ~736-777 tokens/s on fresh same-day runs at stock clocks; no failures in the Dec 9 stock-clock runs (memory overclock caused crashes earlier) |
-| Long-context generation | ~82 tokens/s with MTP drafting (2000-token test at 91K context; paired run 81.6 tok/s, draft acceptance ~76%; run-to-run variance ±10%) |
+| Long-context generation | ~91 tokens/s with MTP drafting (2000-token test at 91K context; paired run 91.0 tok/s, draft acceptance ~76%; run-to-run variance ±10%) |
 | IQ4_XS expert kernels | ~9% faster decode than the previous generic expert path (paired test) |
 | Diagnostic-sync removal + sorted expert streaming | Sync removal ~+1.2% ingest (paired); sorted streaming ~+1-2.5% vs same-day range (paired, separate tests) |
 | Short decode test | MTP drafting (multi-token prediction) ~8% faster than the DFlash2 port (a different drafting method) |
 | Huge prompt (232K tokens) | Completed (~783 tokens/s) |
 | Repeated long prompt | Up to ~74x faster repeat ingest (1,766-token prompt from prompt cache: 2896ms → 39ms, with --prompt-cache-spread) |
 
-Paired decode test at 91K-token context (2000 tokens): generic expert path 74.9 tok/s → IQ4_XS expert kernels 81.6 tok/s.
+Paired decode test at 91K-token context (2000 tokens): generic expert path 74.9 tok/s → IQ4_XS expert kernels 81.6 tok/s → smaller 32768-token draft vocabulary 91.0 tok/s (draft acceptance unchanged at ~76%).
 
 ### llama.cpp on the same card (GTX 1080 Ti 11GB, same model)
 
@@ -52,11 +52,11 @@ Measured here, same Omko IQ4_XS trunk + IQ4_XS table, auto-fit offload:
 
 | Setup | Decode | Notes |
 |---|---|---|
-| Strata + MTP drafting, IQ4_XS expert kernels (live) | ~82 tok/s | 2000-token tests, temperature 1.0 |
+| Strata + MTP drafting, IQ4_XS expert kernels (live) | ~91 tok/s | 2000-token tests, temperature 1.0 |
 | llama.cpp server (auto-fit, CPU+GPU) | ~31-33 tok/s | 500-token sample, reasoning on |
 | llama.cpp server (only 12 layers on GPU) | ~9 tok/s | Same model; offload level decides speed |
 
-In these unequal tests (Strata: 2000 tokens at 91K context with MTP; llama.cpp: 500-token sample) Strata decoded about 2.5x faster.
+In these unequal tests (Strata: 2000 tokens at 91K context with MTP; llama.cpp: 500-token sample) Strata decoded about 2.8x faster.
 llama.cpp used ~10.1GB VRAM (auto-fit) with the rest on CPU/RAM.
 
 ### llama.cpp numbers elsewhere (other rigs, for context)
