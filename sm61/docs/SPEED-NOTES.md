@@ -16,3 +16,25 @@ Source: speed-ledger.md. One change per restart. 91K gate before adopt.
   Tests: bad 0/64, jailbreak 1/82, safe 0/32. OFF = stock again.
 
 Sampling for all gates: temp 1.0, top_p 0.95, top_k 20, min_p 0.0.
+
+## Update: December 9, 2026 (paired same-day tests, one change per restart)
+
+- Diagnostic per-step sync removed from live configs: prompt ingest +1.2%
+  (745 -> 754 tokens/s on 91K-token prompts). Adopted.
+- Sorted expert streaming on: each chunk's experts are streamed and computed
+  busiest-first, using the previous chunk's routing counts. Prompt ingest
+  +1-2.5%, table validation clean on a full 91K-token prompt. Adopted.
+- IQ4_XS expert kernels added (fused gate/up + SwiGLU, fused down; previously
+  the sm60 expert flag did nothing for IQ4_XS and experts ran the generic
+  path): decode +9% on a paired 2000-token test at 91K context
+  (74.9 -> 81.6 tokens/s). Adopted.
+- VRAM reserve 768 -> 384 MiB: expert cache hit rate +2 points
+  (89.7% -> 91.8%). Speed effect inside noise. Kept.
+- Tested and rejected: larger prefill chunk (planner overrides, tie),
+  chunked GDN recurrence (-0.6%), mmap PLE reads (-32% prefill),
+  dense DP4A rewrite (parity-exact but -5% decode; the kernel is
+  instruction-bound, not math-bound), Q4_K MTP sidecar pack
+  (no win on short prompts, draft VRAM 2140 vs 563 MiB).
+- Prefill phase breakdown at 91K tokens: expert GEMMs 26%, GDN 20.5%
+  (recurrence only 3.4%), attention projections+selection 19%.
+  Host staging waits under 0.5% — copy ring depth is not the limit.

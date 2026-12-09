@@ -34,8 +34,10 @@ No estimates. Same prompts, fixed sampling, every run logged.
 
 | Test | Result |
 |---|---|
-| Long prompt ingest (91K tokens) | ~805 tokens/s, zero failures |
-| Long-context generation | ~62 tokens/s, ~58% draft acceptance |
+| Long prompt ingest (91K tokens) | ~745-805 tokens/s (range by page-cache state), zero failures |
+| Long-context generation | ~82 tokens/s (2000-token test), ~75% draft acceptance |
+| IQ4_XS expert kernels | ~9% faster decode than the previous generic expert path (paired test) |
+| Sorted expert streaming + diagnostic-sync removal | ~3-4% faster prompt ingest combined (paired tests) |
 | Short decode test | MTP drafting ~8% faster than DFlash2 port |
 | Huge prompt (232K tokens) | Completed (~783 tokens/s) |
 | Repeated long prompt | Up to ~74x faster (prompt cache reuse) |
@@ -54,10 +56,10 @@ Measured here, same Omako IQ4_XS trunk + IQ4_XS table, auto-fit offload:
 
 | Setup | Decode | Notes |
 |---|---|---|
-| Strata + MTP drafting (live) | ~53-61 tok/s | 4K story tests, temp 1.0 |
+| Strata + MTP drafting, IQ4_XS expert kernels (live) | ~82 tok/s | 2000-token tests, temp 1.0 |
 | llama.cpp server (auto-fit, CPU+GPU) | ~33 tok/s | 500-token sample, reasoning on |
 
-So on this card Strata is roughly 2x llama.cpp for generation.
+So on this card Strata generates about 2.5x faster than llama.cpp in these tests.
 llama.cpp used ~10.1GB VRAM (auto-fit) with the rest on CPU/RAM.
 
 ### llama.cpp numbers elsewhere (other rigs, for context)
@@ -125,7 +127,7 @@ Full checklist with all flags: `sm61/setup-1080ti.sh`.
 
 | Path | What it is |
 |---|---|
-| `sm61/patches/strata-sm61-port.patch` | The whole code change vs Strata base (79 files) |
+| `sm61/patches/strata-sm61-port.patch` | The whole code change vs Strata base (80 files) |
 | `sm61/COMMITS-sm61.txt` | Commit history of the port |
 | `sm61/CHANGED-FILES-sm61.txt` | File-level change list |
 | `sm61/run/qwen4-35b-sm61.json` | Working serving config (stock) |

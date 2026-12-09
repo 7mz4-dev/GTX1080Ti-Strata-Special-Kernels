@@ -1,3 +1,4 @@
+dd5b0436a sm61: sorted expert stream, IQ4_XS expert kernels, SIMT3 minor gate fix, Q4 MTP converter flag
 2606fb700 sm61-port: rebuild row widths N_/32 (was hardcoded 80) - fixes ring test
 3d0b74cd5 sm61-port: ring-test Qwen4 shapes from upstream patch 03 (test-only)
 c7beab458 sm61-port: Q6_K NCM=4 GPU rework from upstream patch 03 (kq_expert_sm60, parity green)
