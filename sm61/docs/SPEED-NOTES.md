@@ -19,7 +19,8 @@ Source: speed-ledger.md. One change per restart. 91K gate before adopt.
   Tests (from the steering card's published suites): bad 0/64, jailbreak 1/82,
   safe 0/32 (steered). OFF = stock again.
 
-Sampling for all gates: temp 1.0, top_p 0.95, top_k 20, min_p 0.0.
+Sampling for all gates: temp 1.0, top_p 0.95, top_k 20, min_p 0.0
+(Strata model-card gate defaults; min_p unset).
 
 ## Update: December 9, 2026 (paired same-day tests, one change per restart)
 
@@ -42,7 +43,7 @@ Sampling for all gates: temp 1.0, top_p 0.95, top_k 20, min_p 0.0.
   2140 vs 563 MiB).
 - Later Dec 9 tests (from a public RDNA2 tuning post): STRATA_TSUM=1 decode
   -4% (rejected); fixed 8192 prefill chunk -6% (rejected); STRATA_LFUSE
-  removed — speed tie, kept off for determinism; STRATA_CVEC_FUSE=1 crashes
+  removed — speed tie on CUDA, kept off (the post reports nondeterminism on HIP); STRATA_CVEC_FUSE=1 crashes
   sm61 prefill (gr_write invalid argument) — never enable on sm61;
   code-corpus draft vocab dead tie on code workloads (rejected).
 - Prefill phase breakdown at 91K tokens: expert GEMMs 26%, GDN 20.5%

@@ -48,7 +48,7 @@ Paired decode test at 91K-token context (2000 tokens): generic expert path 74.9 
 
 ### llama.cpp on the same card (GTX 1080 Ti 11GB, same model)
 
-Measured here, same Omako IQ4_XS trunk + IQ4_XS table, auto-fit offload:
+Measured here, same Omko IQ4_XS trunk + IQ4_XS table, auto-fit offload:
 
 | Setup | Decode | Notes |
 |---|---|---|
@@ -74,8 +74,10 @@ Our 1080 Ti cannot match big cards. It wins on price: full 35B runs on an 11GB c
 You need: Linux, a driver new enough for CUDA 12.8 (570.26 or newer; tested on 580.178.04),
 CUDA 12.8 (12.x only — CUDA 13 drops Pascal), CMake 3.24+, Ninja, Python 3.10+.
 Tested with 32GB RAM and a 16-thread CPU; with less RAM the model files stay partly
-on disk and ingest is slower. Plan ~35GB free disk (trunk 19G + PLE 11G + packs/MTP
-~1.3G + build). One server at a time on the GPU.
+on disk and ingest is slower. Plan ~35GB free disk for the final files
+(trunk 19G + PLE 11G + packs/MTP ~1.3G + build); splitting the 32GB download
+needs extra workspace — plan ~65GB peak if you keep both, then delete the
+source file. One server at a time on the GPU.
 
 **1. Check your card (want stock clocks, no overclock):**
 
@@ -111,7 +113,7 @@ cmake --build build-q4lite-sm61 --target strata -j
 
 **4. Get a model and serve it:**
 
-You need these exact files (the tested set): the Omako IQ4_XS trunk GGUF (19G,
+You need these exact files (the tested set): the Omko IQ4_XS trunk GGUF (19G,
 used for both `--native` and `--native-dense-gguf`), the matching IQ4_XS PLE
 lookup-table GGUF (11G), its `packs/` directory (782M, including
 `expert-profile-qwen4-40x256.bin`), the pack's `tokenizer` directory, and the
@@ -133,7 +135,10 @@ Optional images: the config's `vision` block needs a separately built
 the `vision` block from the config:
 
 ```bash
-python3 terminal/serve/server.py \
+python3 -m venv .venv
+.venv/bin/python -m pip install -r terminal/requirements.txt
+
+.venv/bin/python terminal/serve/server.py \
   --engine strata \
   --config ../sm_61-Strata-Special-Kernels/sm61/run/qwen4-35b-sm61.json \
   --port 8100
@@ -187,7 +192,7 @@ Found a faster setting, a bug, or a new trick for sm_61 cards?
 
 - Niko / Strata engine and Qwen4 support.
 - `zzzprojectpage` for the original P100 sm_60 groundwork.
-- Unsloth, Omako, ISTA-DASLab for open quantizations; `alesha-pro` for the steering weights.
+- Unsloth, Omko, ISTA-DASLab for open quantizations; `alesha-pro` for the steering weights.
 - Qwen team for the base model.
 
 ## Safety
