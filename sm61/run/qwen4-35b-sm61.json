@@ -32,7 +32,7 @@
   "--mtp-hnorm",
   "stream",
   "--mtp-draft-vocab",
-  "/home/hmza/strata-qwen4-src/terminal/data/draft_vocab_en.bin",
+  "/home/hmza/strata-data/draft_vocab_32768.bin",
   "--mtp-q4",
   "all",
   "--conversation-cache-mib",
