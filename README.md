@@ -36,13 +36,13 @@ No estimates. Same prompts, fixed sampling, every run logged.
 
 | Test | Result |
 |---|---|
-| Long prompt ingest (91K tokens) | ~736-777 tokens/s on fresh same-day runs at stock clocks; no failures in the Dec 9 stock-clock runs (memory overclock caused crashes earlier) |
-| Long-context generation | ~91 tokens/s with MTP drafting (2000-token test at 91K context; paired run 91.0 tok/s, draft acceptance ~76%; run-to-run variance ±10%) |
+| Long prompt ingest (91K tokens) | ~736-777 tokens/s on fresh same-day runs at stock clocks; no failures in the Dec 9 stock-clock ingest runs with adopted configs (memory overclock caused crashes earlier) |
+| Long-context generation | ~91 tokens/s with MTP drafting (2000-token test at 91K context; paired run 91.0 tok/s, draft acceptance ~76%; same-config runs ranged 81.6-89.4 tok/s, acceptance-driven variance) |
 | IQ4_XS expert kernels | ~9% faster decode than the previous generic expert path (paired test) |
-| Diagnostic-sync removal + sorted expert streaming | Sync removal ~+1.2% ingest (paired); sorted streaming ~+1-2.5% vs same-day range (paired, separate tests) |
+| Diagnostic-sync removal + sorted expert streaming | Sync removal ~+1.2% ingest (paired A/B); sorted streaming ~+1-2.5% vs same-day unsorted range (separate tests) |
 | Short decode test | MTP drafting (multi-token prediction) ~8% faster than the DFlash2 port (a different drafting method) |
 | Huge prompt (232K tokens) | Completed (~783 tokens/s) |
-| Repeated long prompt | Up to ~74x faster repeat ingest (1,766-token prompt from prompt cache: 2896ms → 39ms, with --prompt-cache-spread) |
+| Repeated prompt (1,766 tokens, prompt cache) | Up to ~74x faster repeat ingest (1,766-token prompt from prompt cache: 2896ms → 39ms, with --prompt-cache-spread) |
 
 Paired decode test at 91K-token context (2000 tokens): generic expert path 74.9 tok/s → IQ4_XS expert kernels 81.6 tok/s → smaller 32768-token draft vocabulary 91.0 tok/s (draft acceptance unchanged at ~76%).
 
@@ -117,7 +117,10 @@ You need these exact files (the tested set): the Omko IQ4_XS trunk GGUF (19G,
 used for both `--native` and `--native-dense-gguf`), the matching IQ4_XS PLE
 lookup-table GGUF (11G), its `packs/` directory (782M, including
 `expert-profile-qwen4-40x256.bin`), the pack's `tokenizer` directory, and the
-MTP draft pack (497M) for `--mtp`. Download source for the Omko IQ4_XS build
+MTP draft pack (497M) for `--mtp`, and `draft_vocab_32768.bin` (128K) for
+`--mtp-draft-vocab` — shipped in this repo at `sm61/run/draft_vocab_32768.bin`;
+without it the engine warns and drafts over the full head, and decode drops
+back toward the 81.6 tok/s path. Download source for the Omko IQ4_XS build
 (trunk + PLE + vision encoder): https://huggingface.co/omko-ai/Qwen4-35B-A3B-llama_cpp-GGUF
 — our trunk/PLE/packs split comes from that build via the pack tools in the
 patched tree (`terminal/tools/qwen4_split_gguf.py`). "Any GGUF" will not match
@@ -165,13 +168,16 @@ it does not clone, apply the patch, or download model files.
 | `sm61/CHANGED-FILES-sm61.txt` | File-level change list |
 | `sm61/run/qwen4-35b-sm61.json` | Working serving config (stock) |
 | `sm61/run/qwen4-35b-sm61-uncensored.json` | Same config plus steering flags |
+| `sm61/run/draft_vocab_32768.bin` | Smaller draft vocabulary (32768 ids) used by both configs |
 | `sm61/setup-1080ti.sh` | Build and serve checklist |
 | `sm61/build-flags-sm61.txt` | Architecture and tuning flags |
 | `sm61/docs/SPEED-NOTES.md` | Short benchmark notes |
 
 ## Optional: refusal-steered mode
 
-Same model plus a 0.3 MB steering file (control vector, layers 1-39).
+Same model plus a 0.3 MB steering file (control vector, layers 1-39; file
+`qwen4-35b-a3b-cvec-nht.gguf` from the `alesha-pro` model card, referenced by
+`--control-vector-scaled` in the uncensored config).
 Weights are never changed — remove the flags and stock behavior returns.
 
 | Suite (prompts) | Stock refusals | Steered refusals |

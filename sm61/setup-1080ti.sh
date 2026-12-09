@@ -35,5 +35,5 @@ echo "--- 6. Health (polls up to 5 minutes; want loaded:true) ---"
 echo "for i in \$(seq 1 30); do curl -s http://127.0.0.1:8100/health | grep -q '\"loaded\": true' && break; sleep 10; done"
 
 echo "--- Files you must obtain yourself (see README step 4 for sources/sizes) ---"
-echo "Omako IQ4_XS trunk GGUF (19G) + PLE GGUF (11G) + packs/ + tokenizer/ + MTP pack (497M)."
+echo "Omko IQ4_XS trunk GGUF (19G) + PLE GGUF (11G) + packs/ + tokenizer/ + MTP pack (497M) + draft_vocab_32768.bin (in sm61/run/)."
 echo "Text-only without vision: delete the vision block from the config."
