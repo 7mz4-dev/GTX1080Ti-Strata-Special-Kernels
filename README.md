@@ -57,7 +57,8 @@ Measured here, same Omako IQ4_XS trunk + IQ4_XS table, auto-fit offload:
 | Setup | Decode | Notes |
 |---|---|---|
 | Strata + MTP drafting, IQ4_XS expert kernels (live) | ~82 tok/s | 2000-token tests, temp 1.0 |
-| llama.cpp server (auto-fit, CPU+GPU) | ~33 tok/s | 500-token sample, reasoning on |
+| llama.cpp server (auto-fit, CPU+GPU) | ~31-33 tok/s | 500-token sample, reasoning on |
+| llama.cpp server (only 12 layers on GPU) | ~9 tok/s | Same model; offload level decides speed |
 
 So on this card Strata generates about 2.5x faster than llama.cpp in these tests.
 llama.cpp used ~10.1GB VRAM (auto-fit) with the rest on CPU/RAM.
