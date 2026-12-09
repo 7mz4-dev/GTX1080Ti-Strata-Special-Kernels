@@ -42,13 +42,7 @@ No estimates. Same prompts, fixed sampling, every run logged.
 | Huge prompt (232K tokens) | Completed (~783 tokens/s) |
 | Repeated long prompt | Up to ~74x faster (prompt cache reuse) |
 
-```mermaid
-xychart-beta
-  title "Decode at 91K context, 2000 tokens (tokens/s)"
-  x-axis ["Before (generic experts)", "IQ4_XS expert kernels (live)"]
-  y-axis "tok/s" 0 --> 100
-  bar [74.9, 81.6]
-```
+Paired decode test at 91K context (2000 tokens): generic expert path 74.9 tok/s → IQ4_XS expert kernels 81.6 tok/s.
 
 ### llama.cpp on the same card (GTX 1080 Ti 11GB, same model)
 
