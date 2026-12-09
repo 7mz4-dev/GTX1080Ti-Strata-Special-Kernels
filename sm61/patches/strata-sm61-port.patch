@@ -1,3 +1,5 @@
+# sm61 port patch vs Strata base 781d7d55abe30e99eb9394a8601f68536cf99f6c (v0.1.73)
+# Regenerate in the patched tree: git diff 781d7d5 > strata-sm61-port.patch
 diff --git a/docs/QWEN4_35B.md b/docs/QWEN4_35B.md
 new file mode 100644
 index 000000000..368008fd7

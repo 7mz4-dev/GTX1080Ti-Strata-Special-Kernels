@@ -1,19 +1,23 @@
 # Speed notes (GTX 1080 Ti 11GB, same files, temp 1.0)
 
 Source: speed-ledger.md. One change per restart. 91K gate before adopt.
+(91K gate = 91,011-token prompt test; 4K gate = ~6K-token story decode test.)
 
 - 91K story: 7 of 7 pass after mem reset to stock (5508). Zero deaths.
 - 232K prompt: pass at ~783 tok/s. Context set 262144.
 - Live model: Omako IQ4_XS trunk 19G + PLE 11G. Old UD pack deleted.
 - 4K decode gate: native MTP 61.2 tok/s beats DFlash2 port 56.6 tok/s (+8%).
 - Prompt cache reuse: 1762/1766 tokens reused, 2896 ms to 39 ms (~74x).
-- New official MTP Q8 sidecar: 4K win (+7%, accept +20pp), 91K loss
+- Official Q8_0 MTP sidecar (new pack built from the April weights; the
+  November sidecar update changed only the chat template): 4K win (+7%,
+  accept +20pp vs a collapsed baseline run), 91K loss
   (prefill 766 vs 805, decode 56.3 vs 62.3, cache hit 74.6% vs 92.4%).
   Not adopted. Old pack stays live.
 - SASS check: IDP.4A.S8.S8 285041 + LOP3 293913. Kernels already emit
   sm61 tricks. Rest is shapes and occupancy only.
 - Uncensored: stock IQ4_XS + 0.3 MB cvec (project, layers 1-39).
-  Tests: bad 0/64, jailbreak 1/82, safe 0/32. OFF = stock again.
+  Tests (from the steering card's published suites): bad 0/64, jailbreak 1/82,
+  safe 0/32 (steered). OFF = stock again.
 
 Sampling for all gates: temp 1.0, top_p 0.95, top_k 20, min_p 0.0.
 
@@ -33,8 +37,14 @@ Sampling for all gates: temp 1.0, top_p 0.95, top_k 20, min_p 0.0.
 - Tested and rejected: larger prefill chunk (planner overrides, tie),
   chunked GDN recurrence (-0.6%), mmap PLE reads (-32% prefill),
   dense DP4A rewrite (parity-exact but -5% decode; the kernel is
-  instruction-bound, not math-bound), Q4_K MTP sidecar pack
-  (no win on short prompts, draft VRAM 2140 vs 563 MiB).
+  instruction-bound, not math-bound), Q4-MTP pack (official Q8 sidecar
+  requantized to IQ4_NL experts; no win on short prompts, draft VRAM
+  2140 vs 563 MiB).
+- Later Dec 9 tests (from a public RDNA2 tuning post): STRATA_TSUM=1 decode
+  -4% (rejected); fixed 8192 prefill chunk -6% (rejected); STRATA_LFUSE
+  removed — speed tie, kept off for determinism; STRATA_CVEC_FUSE=1 crashes
+  sm61 prefill (gr_write invalid argument) — never enable on sm61;
+  code-corpus draft vocab dead tie on code workloads (rejected).
 - Prefill phase breakdown at 91K tokens: expert GEMMs 26%, GDN 20.5%
   (recurrence only 3.4%), attention projections+selection 19%.
   Host staging waits under 0.5% — copy ring depth is not the limit.
