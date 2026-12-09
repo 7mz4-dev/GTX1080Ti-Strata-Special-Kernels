@@ -145,6 +145,14 @@ Weights are never changed — remove the flags and stock behavior returns.
 | Jailbreak set (82) | 67 | 1 (1.2%) |
 | Harmless set (32) | 0 | 0 (0.0%) |
 
+## Contributing
+
+Found a faster setting, a bug, or a new trick for sm_61 cards?
+
+- **Report results or problems:** open an [Issue](https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels/issues) with your card model, driver, CUDA version, config, and measured numbers (tokens/s, prompt size).
+- **Propose code changes:** fork, branch, and open a pull request to `main`. This repo holds the patch pack, not the full Strata source — base your work on Strata commit `781d7d5` plus `sm61/patches/strata-sm61-port.patch`, then regenerate the patch from your tree.
+- **Rules that keep results trustworthy:** one change per test, paired before/after on the same prompt, and numbers with the hardware they were measured on. No estimated speeds.
+
 ## Credits
 
 - Niko / Strata engine and Qwen4 support.
