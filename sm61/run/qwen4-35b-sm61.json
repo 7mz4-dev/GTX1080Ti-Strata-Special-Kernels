@@ -77,7 +77,6 @@
   "STRATA_PREFILL_CPU_SHARE": "auto",
   "STRATA_KQ256": "1",
   "STRATA_HC_Q8": "1",
-  "STRATA_LFUSE": "1",
   "STRATA_PREFILL_RING": "96"
  },
  "drafting": "mtp",
