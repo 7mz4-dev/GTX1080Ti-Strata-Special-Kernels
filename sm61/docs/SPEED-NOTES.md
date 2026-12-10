@@ -54,3 +54,9 @@ Sampling for all gates: temp 1.0, top_p 0.95, top_k 20, min_p 0.0
 - Prefill phase breakdown at 91K tokens: expert GEMMs 26%, GDN 20.5%
   (recurrence only 3.4%), attention projections+selection 19%.
   Host staging waits under 0.5% — copy ring depth is not the limit.
+- Dec 10 community report (issue #5, not measured here): Tesla P40 24GB,
+  Ryzen 7 1700, 8GB system RAM, CUDA 12.9. Same Omko IQ4_XS and reference
+  config. 91K ingest 759-761 tokens/s, 91K decode 65-68 tokens/s, 250K
+  prompt completed (775-780 prefill, 57-62 decode), all 10240 experts
+  resident at ~20.6 GiB VRAM, no OOM on 8GB RAM. Spec 2 won at 131K,
+  spec 8 won at 232K/250K; larger GPU KV window gave no consistent gain.

@@ -28,7 +28,9 @@ The same sm_61 binary builds for every Pascal gaming card (1060, 1070, 1080,
 Tuning is for the **1080 Ti 11GB** (28 SMs, 262144-token context budget).
 3GB/6GB GTX 1060 and 8GB 1070/1080 are untested and will be far slower or may
 not fit the model files; if you try them, start at 32-64K context and a low
-KV resident budget. Titan Xp 12GB can keep the defaults.
+KV resident budget. Titan Xp 12GB can keep the defaults. One community
+report on a Tesla P40 24GB also runs the full model with all experts
+resident (see Results below).
 
 ## Results (measured on GTX 1080 Ti)
 
@@ -68,6 +70,24 @@ llama.cpp used ~10.1GB VRAM (auto-fit) with the rest on CPU/RAM.
 | Mac 64GB (M5 Max) | llama.cpp | table on SSD / in RAM | ~120 / ~141 tok/s |
 
 Our 1080 Ti cannot match big cards. It wins on price: full 35B runs on an 11GB card from 2017.
+
+### Community result: Tesla P40 24GB (not measured here)
+
+Reported in [issue #5](https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels/issues/5)
+by VecnyTeoretik: Tesla P40 24GB, Ryzen 7 1700, only 8GB system RAM,
+Ubuntu, CUDA 12.9, same Omko IQ4_XS model and reference config.
+
+| Test | Result (Tesla P40 24GB) |
+|---|---|
+| Long prompt ingest (91K tokens) | 759-761 tokens/s |
+| Long-context generation (91K) | 65-68 tokens/s with MTP drafting |
+| Huge prompt (250K tokens) | Completed; 775-780 tokens/s prefill, 57-62 tokens/s decode |
+| Experts and memory | All 10240 experts GPU-resident (~20.6 GiB VRAM); all runs completed with 8GB system RAM, no OOM |
+| Prompt cache (131K tokens) | TTFT 169.4s cold → 3.9s cached |
+
+Their notes: spec 2 was faster at 131K (+11.1%), spec 8 was faster at
+232K/250K, and a larger GPU KV window (65536 or 131072 tokens) showed no
+consistent improvement over the default 20480.
 
 ## Get started
 
