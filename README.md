@@ -93,6 +93,11 @@ consistent improvement over the default 20480.
 
 You need: Linux, a driver new enough for CUDA 12.8 (570.26 or newer; tested on 580.178.04),
 CUDA 12.8 (12.x only — CUDA 13 drops Pascal), CMake 3.24+, Ninja, Python 3.10+.
+Not every 12.x works: CUDA 12.0 (the `nvidia-cuda-toolkit` package on Ubuntu 24.04,
+nvcc V12.0.140) fails to build `iq_kernels.cu` with
+`iq_kernels.cu(6706): error: incomplete type is not allowed` on the
+`DotG<TG, 1>::f(...)` calls. 12.8 builds it unchanged (12.9 also reported to work);
+install `cuda-toolkit-12-8` from NVIDIA's repository next to the distro package.
 Tested with 32GB RAM and a 16-thread CPU; with less RAM the model files stay partly
 on disk and ingest is slower. Plan ~35GB free disk for the final files
 (trunk 19G + PLE 11G + packs/MTP ~1.3G + build); splitting the 32GB download

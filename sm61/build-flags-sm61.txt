@@ -4,7 +4,7 @@
 - Branch: sm61-port (see COMMITS-sm61.txt)
 - CMake: -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=61 -DSTRATA_ENABLE_CUDA=ON -DSTRATA_EXPERIMENTAL_SM60=ON -DSTRATA_GEOMETRY=q4_lite
 - Target: build-q4lite-sm61/strata
-- CUDA: /usr/local/cuda-12.8 (stay on 12.x, CUDA 13 drops Pascal)
+- CUDA: /usr/local/cuda-12.8 (stay on 12.x, CUDA 13 drops Pascal; CUDA 12.0 fails on iq_kernels.cu DotG, "incomplete type is not allowed")
 - Driver: 580. Card stock only: mem 5508 MHz, power cap 250W stock, no OC.
 
 Key env (live):
