@@ -60,3 +60,26 @@ Sampling for all gates: temp 1.0, top_p 0.95, top_k 20, min_p 0.0
   prompt completed (775-780 prefill, 57-62 decode), all 10240 experts
   resident at ~20.6 GiB VRAM, no OOM on 8GB RAM. Spec 2 won at 131K,
   spec 8 won at 232K/250K; larger GPU KV window gave no consistent gain.
+
+## Community result: conversation cache size on a 64GB machine (Dec 11, 2026)
+
+Hardware: GTX 1080 Ti 11GB (stock clocks, driver 580.196.07, PCIe 3.0 x16),
+Intel Core i9-7900X (10 cores / 20 threads), 64GB DDR4 (4x16GB, quad channel,
+2133 MT/s), Ubuntu 24.04, CUDA 12.8.93. Same Omko IQ4_XS files and reference
+config; only the two cache flags changed between restarts.
+
+Test: 4 conversations, each opened with a different 4.3K-8.1K-token document,
+then 3 rounds of a short follow-up to each in turn (12 follow-ups, round robin).
+
+| Setting | Median prompt time per follow-up | Tokens re-read per follow-up | Evictions |
+|---|---|---|---|
+| `--conversation-cache-mib 512 --conversation-cache-slots 2` (stock) | 6769 ms | ~5124 | 20 |
+| `--conversation-cache-mib 8192 --conversation-cache-slots 16` | 363 ms | ~22 | 0 |
+
+A parked conversation takes ~30 KB per token (8,207 tokens -> 238 MB
+snapshot), so 512 MiB holds two of these chats and the round robin evicts each
+one before it comes back. With 8 GiB nothing was evicted; restoring a 5K-token
+conversation took 35-40 ms. Decode and ingest in the standard suite were
+unchanged (agent 87.1 -> 88.2 tok/s, 4K ingest 802 -> 806, 16K ingest
+910 -> 899). Adopted on this machine; the stock 512 MiB stays right for
+8-16GB RAM.

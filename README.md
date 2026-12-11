@@ -167,6 +167,15 @@ python3 -m venv .venv
   --port 8100
 ```
 
+With 32GB or more of RAM and several chats or an agent switching between
+conversations, raise the conversation cache in the config: the stock
+`--conversation-cache-mib 512 --conversation-cache-slots 2` holds only two
+parked conversations (~30 KB of state per token, ~200 MB for a 5K-token chat),
+so a third one evicts the oldest and every switch re-reads the whole history.
+`--conversation-cache-mib 8192 --conversation-cache-slots 16` took a 4-chat
+round robin from 6.8 s to 0.36 s per follow-up (see `sm61/docs/SPEED-NOTES.md`).
+Keep the stock values on 8-16GB machines.
+
 **5. Check it is alive (first load can take several minutes; poll until loaded):**
 
 ```bash
