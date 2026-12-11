@@ -60,3 +60,31 @@ Sampling for all gates: temp 1.0, top_p 0.95, top_k 20, min_p 0.0
   prompt completed (775-780 prefill, 57-62 decode), all 10240 experts
   resident at ~20.6 GiB VRAM, no OOM on 8GB RAM. Spec 2 won at 131K,
   spec 8 won at 232K/250K; larger GPU KV window gave no consistent gain.
+
+## Community result: RAM settings on a 64GB GTX 1080 Ti machine (Dec 11, 2026)
+
+Hardware: GTX 1080 Ti 11GB (stock clocks, driver 580.196.07, PCIe 3.0 x16),
+Intel Core i9-7900X (10 cores / 20 threads), 64GB DDR4 (4x16GB, quad channel,
+2133 MT/s), Ubuntu 24.04, CUDA 12.8.93. Same Omko IQ4_XS files and reference
+config (text-only, vision block removed). One change per restart, same
+`strata_bench.py` suite before and after: chat = 3 prompts x 3 runs x 100
+tokens, agent = 15 turns, 4K and 16K = 3 fresh prompts each. Medians, range in
+brackets.
+
+- PLE table locked in RAM (`LimitMEMLOCK=infinity` in a systemd unit, see
+  `sm61/run/strata-sm61.service`; before it the default 7.8 GiB memlock limit
+  left the 10.7 GiB table unlocked). Adopted.
+
+  | Test | Not locked | Locked |
+  |---|---|---|
+  | Agent decode | 83.0 tok/s (70.0-102.4) | 87.1 tok/s (76.0-99.6) |
+  | Chat decode | 69.4 tok/s (63.0-76.9) | 75.3 tok/s (62.6-90.5) |
+  | 4K ingest | 803.9 tok/s | 802.3 tok/s |
+  | 16K ingest | 906.2 tok/s | 910.0 tok/s |
+
+  The chat ranges overlap; the agent gain matches the engine's own note
+  ("up to 6% faster in decode").
+- Expert arena on 2 MB hugetlb pages (`vm.nr_hugepages=8400`, log:
+  `expert arena: cudaHostRegister PORTABLE ok; hugetlb 2 MB pages`): chat
+  71.8 -> 71.5, agent 88.2 -> 85.5, 4K ingest 806 -> 810, 16K ingest
+  899 -> 902 tok/s. Tie, and it reserves 16.4 GiB permanently. Rejected.

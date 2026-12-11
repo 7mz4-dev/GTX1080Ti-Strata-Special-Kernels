@@ -1,0 +1,31 @@
+# Example systemd unit for the sm61 server (text-only config).
+# Replace YOUR_USER and the paths, then:
+#   sudo cp strata-sm61.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now strata-sm61
+#   journalctl -u strata-sm61 -f
+[Unit]
+Description=Strata sm61 (Qwen4-35B-A3B IQ4_XS) OpenAI-compatible server on :8100
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=YOUR_USER
+Group=YOUR_USER
+WorkingDirectory=/home/YOUR_USER/strata-qwen4
+ExecStart=/home/YOUR_USER/strata-qwen4/.venv/bin/python terminal/serve/server.py --engine strata --config ../sm_61-Strata-Special-Kernels/sm61/run/qwen4-35b-sm61.json --port 8100
+# Lets the engine lock the 10.7 GiB PLE table in RAM. Without it the default
+# RLIMIT_MEMLOCK (8 GiB here) is too small and the engine logs
+# "the PLE table (10.7 GiB) was not locked in RAM".
+LimitMEMLOCK=infinity
+# Optional, on a 64GB machine: cap the engine and make the kernel's OOM killer
+# pick it before system services (sshd, NetworkManager) if RAM runs out.
+MemoryMax=54G
+OOMScoreAdjust=500
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=60
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

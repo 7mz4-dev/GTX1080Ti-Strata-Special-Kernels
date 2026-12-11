@@ -174,6 +174,18 @@ curl -s http://127.0.0.1:8100/health
 # want: "loaded": true
 ```
 
+**6. Optional: run it as a systemd service (locks the PLE table in RAM):**
+
+Started from a shell, the engine usually cannot lock the 10.7 GiB PLE table:
+the default `RLIMIT_MEMLOCK` is smaller and the log says
+`the PLE table (10.7 GiB) was not locked in RAM`. It still works, but decode
+is slower. `sm61/run/strata-sm61.service` is an example unit with
+`LimitMEMLOCK=infinity` (plus an optional RAM cap and OOM priority); replace
+`YOUR_USER` and the paths. With it the log says `PLE table locked in RAM`.
+Measured on a 64GB machine: agent decode 83.0 → 87.1 tok/s, chat decode
+69.4 → 75.3 tok/s, prompt ingest unchanged (see `sm61/docs/SPEED-NOTES.md`).
+Outside systemd, `ulimit -l unlimited` before starting the server does the same.
+
 Build helper (run inside `strata-qwen4` after applying the patch):
 `../sm_61-Strata-Special-Kernels/sm61/setup-1080ti.sh` — it reruns the cmake
 commands (including the vision binary) and prints the serve/health commands;
@@ -189,6 +201,7 @@ it does not clone, apply the patch, or download model files.
 | `sm61/run/qwen4-35b-sm61.json` | Working serving config (stock) |
 | `sm61/run/qwen4-35b-sm61-uncensored.json` | Same config plus steering flags |
 | `sm61/run/draft_vocab_32768.bin` | Smaller draft vocabulary (32768 ids) used by both configs |
+| `sm61/run/strata-sm61.service` | Example systemd unit (locks the PLE table in RAM) |
 | `sm61/setup-1080ti.sh` | Build and serve checklist |
 | `sm61/build-flags-sm61.txt` | Architecture and tuning flags |
 | `sm61/docs/SPEED-NOTES.md` | Short benchmark notes |
