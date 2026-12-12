@@ -70,14 +70,11 @@ Sampling for all gates: temp 1.0, top_p 0.95, top_k 20, min_p 0.0
   36-58 tokens/s; WSL memory cap 15GB -> 7.7-10.1 tok/s, 24GB -> 4-5x
   faster; usage-learned expert profile +~10%.
 
-## Community result: conversation cache size on a 64GB machine (Dec 11, 2026)
-
 ## Community result: RAM settings on a 64GB GTX 1080 Ti machine (Dec 11, 2026)
 
 Hardware: GTX 1080 Ti 11GB (stock clocks, driver 580.196.07, PCIe 3.0 x16),
 Intel Core i9-7900X (10 cores / 20 threads), 64GB DDR4 (4x16GB, quad channel,
 2133 MT/s), Ubuntu 24.04, CUDA 12.8.93. Same Omko IQ4_XS files and reference
-<<<<<<< HEAD
 config (text-only, vision block removed). One change per restart, same
 `strata_bench.py` suite before and after: chat = 3 prompts x 3 runs x 100
 tokens, agent = 15 turns, 4K and 16K = 3 fresh prompts each. Medians, range in
@@ -100,7 +97,12 @@ brackets.
   `expert arena: cudaHostRegister PORTABLE ok; hugetlb 2 MB pages`): chat
   71.8 -> 71.5, agent 88.2 -> 85.5, 4K ingest 806 -> 810, 16K ingest
   899 -> 902 tok/s. Tie, and it reserves 16.4 GiB permanently. Rejected.
-=======
+
+## Community result: conversation cache size on a 64GB machine (Dec 11, 2026)
+
+Hardware: GTX 1080 Ti 11GB (stock clocks, driver 580.196.07, PCIe 3.0 x16),
+Intel Core i9-7900X (10 cores / 20 threads), 64GB DDR4 (4x16GB, quad channel,
+2133 MT/s), Ubuntu 24.04, CUDA 12.8.93. Same Omko IQ4_XS files and reference
 config; only the two cache flags changed between restarts.
 
 Test: 4 conversations, each opened with a different 4.3K-8.1K-token document,
@@ -118,4 +120,3 @@ conversation took 35-40 ms. Decode and ingest in the standard suite were
 unchanged (agent 87.1 -> 88.2 tok/s, 4K ingest 802 -> 806, 16K ingest
 910 -> 899). Adopted on this machine; the stock 512 MiB stays right for
 8-16GB RAM.
->>>>>>> origin/main
