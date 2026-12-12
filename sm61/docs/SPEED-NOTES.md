@@ -120,3 +120,27 @@ conversation took 35-40 ms. Decode and ingest in the standard suite were
 unchanged (agent 87.1 -> 88.2 tok/s, 4K ingest 802 -> 806, 16K ingest
 910 -> 899). Adopted on this machine; the stock 512 MiB stays right for
 8-16GB RAM.
+
+## Multi-agent setup test on 11GB / 32GB (Dec 12, 2026)
+
+Same-day paired tests on the reference 1080 Ti box (RAM tight that day:
+page cache small, load from other apps; absolute rates run below the
+usual 736+ prefill / ~91 decode, so only same-day pairs are compared).
+
+Parallel batch slots REJECTED on 11GB: `"parallel": 4` + `--batch-mtp`.
+Expert cache fell 3539 -> 1587 slots. Solo 512-token test wall 106.5s
+(prefill 232 tok/s) vs 16.3s stock. Four concurrent clients: aggregate
+9.1 tok/s. Batch windows averaged 530 ms (CPU experts 414.86 ms/window,
+35.3% routed entries on CPU; VRAM hits 64.7%). Slot drafters worked
+(84.1% proposals accepted) but cannot fix the shrunken expert cache.
+Matches docs/BATCHING.md guidance: setup recommends parallel only where
+most experts fit in VRAM.
+
+Conversation cache ADOPTED for agent use: uncensored config with
+`--conversation-cache-mib 2048 --conversation-cache-slots 8` (no
+parallel). Solo unchanged (prefill 399.7 vs 398.0 tok/s, decode 45.9 vs
+46.5 tok/s, same-day pairs). Four-chat round robin: stock 512/2
+re-read the whole prompt on every follow-up (0 reused, ~6.5 s read);
+2048/8 follow-ups reused 98.9% (2754 of 2784 tokens, 30 read in
+~0.47 s), follow-up wall 7.5 s -> 1.6 s. Shipped as
+`sm61/run/qwen4-35b-sm61-multiagent.json`.

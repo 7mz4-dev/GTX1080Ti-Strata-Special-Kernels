@@ -212,6 +212,15 @@ so a third one evicts the oldest and every switch re-reads the whole history.
 round robin from 6.8 s to 0.36 s per follow-up (see `sm61/docs/SPEED-NOTES.md`).
 Keep the stock values on 8-16GB machines.
 
+For several agent chats, `sm61/run/qwen4-35b-sm61-multiagent.json` (the
+uncensored config with `--conversation-cache-mib 2048
+--conversation-cache-slots 8`) is the tested middle ground on a 32GB
+machine: follow-ups re-read only ~30 tokens instead of ~2800 (0.47s
+instead of 6.5s), solo speed unchanged. True parallel batch slots
+(`"parallel": 4` with `--batch-mtp`) were tested on the 11GB card and
+rejected: the expert cache fell from 3539 to 1587 slots and aggregate
+throughput collapsed. See `sm61/docs/SPEED-NOTES.md`.
+
 **5. Check it is alive (first load can take several minutes; poll until loaded):**
 
 ```bash
@@ -245,6 +254,7 @@ it does not clone, apply the patch, or download model files.
 | `sm61/CHANGED-FILES-sm61.txt` | File-level change list |
 | `sm61/run/qwen4-35b-sm61.json` | Working serving config (stock) |
 | `sm61/run/qwen4-35b-sm61-uncensored.json` | Same config plus steering flags |
+| `sm61/run/qwen4-35b-sm61-multiagent.json` | Uncensored config tuned for several agent chats (bigger conversation cache) |
 | `sm61/run/draft_vocab_32768.bin` | Smaller draft vocabulary (32768 ids) used by both configs |
 | `sm61/run/strata-sm61.service` | Example systemd unit (locks the PLE table in RAM) |
 | `sm61/setup-1080ti.sh` | Build and serve checklist |
