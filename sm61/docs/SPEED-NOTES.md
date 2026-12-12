@@ -60,6 +60,15 @@ Sampling for all gates: temp 1.0, top_p 0.95, top_k 20, min_p 0.0
   prompt completed (775-780 prefill, 57-62 decode), all 10240 experts
   resident at ~20.6 GiB VRAM, no OOM on 8GB RAM. Spec 2 won at 131K,
   spec 8 won at 232K/250K; larger GPU KV window gave no consistent gain.
+- Dec 12 community follow-ups (not measured here): issue #5 follow-up on
+  the P40 with STRATA_KV_MAIN_OFF=1 + STRATA_EMBED_VRAM=1: pinned RAM
+  3955 -> 984 MiB, NVMe reads per 250K request 92.2 -> 6.8 GB (-93%),
+  91K cold prefill 835 tokens/s (+12%), decode +4-5% long context,
+  correctness incl. 250K multi-needle passed; untested on 11GB cards.
+  Issue #10: 1080 Ti in Proxmox LXC, CUDA 12.9, median long decode
+  86.7 tokens/s (n=3). Issue #6: 1080 Ti under WSL2, short decode
+  36-58 tokens/s; WSL memory cap 15GB -> 7.7-10.1 tok/s, 24GB -> 4-5x
+  faster; usage-learned expert profile +~10%.
 
 ## Community result: conversation cache size on a 64GB machine (Dec 11, 2026)
 
