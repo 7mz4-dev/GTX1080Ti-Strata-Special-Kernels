@@ -89,10 +89,41 @@ Their notes: spec 2 was faster at 131K (+11.1%), spec 8 was faster at
 232K/250K, and a larger GPU KV window (65536 or 131072 tokens) showed no
 consistent improvement over the default 20480.
 
+Follow-up from the same reporter ([issue #5](https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels/issues/5)):
+with `STRATA_KV_MAIN_OFF=1` and `STRATA_EMBED_VRAM=1` on the P40 (all
+experts resident, 601 MiB VRAM free at minimum), pinned RAM dropped
+3955 -> 984 MiB and NVMe reads per 250K request dropped 92.2 -> 6.8 GB
+(-93%). Cold 91K prefill rose to 835 tokens/s (+12%); long-context decode
+rose about +4-5%. INT8 correctness including multi-needle retrieval at
+250K context passed. Untested on 11GB cards, where embedding-in-VRAM may
+not fit next to the expert cache.
+
+### Community result: GTX 1080 Ti in Proxmox LXC (not measured here)
+
+Reported in [issue #10](https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels/issues/10):
+GTX 1080 Ti 11GB at stock clocks, 128GB RAM, CUDA 12.9, same Omko IQ4_XS
+model and reference config. Median of 3 runs: long-context decode with
+MTP 86.7 tok/s (runs 82.0 / 90.1 / 86.7), short decode 74.4 tok/s. Cold
+boot to `loaded: true` took about 17 minutes on that box.
+
+### Community result: GTX 1080 Ti under WSL2 (not measured here)
+
+Reported in [issue #6](https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels/issues/6):
+Windows host, WSL2 with a 24GB memory cap, SATA SSD, old 4-core CPU.
+Short-prompt decode 36-58 tok/s (top end after a usage-learned expert
+profile, about +10%). Lesson: at the WSL2 default 15GB memory cap the
+same setup decoded at only 7.7-10.1 tok/s with heavy page faults;
+raising the cap to 24GB gave 4-5x. Vision input worked under WSL2.
+
 ## Get started
 
 You need: Linux, a driver new enough for CUDA 12.8 (570.26 or newer; tested on 580.178.04),
 CUDA 12.8 (12.x only — CUDA 13 drops Pascal), CMake 3.24+, Ninja, Python 3.10+.
+Not every 12.x works: CUDA 12.0 (the `nvidia-cuda-toolkit` package on Ubuntu 24.04,
+nvcc V12.0.140) fails to build `iq_kernels.cu` with
+`iq_kernels.cu(6706): error: incomplete type is not allowed` on the
+`DotG<TG, 1>::f(...)` calls. 12.8 builds it unchanged (12.9 also reported to work);
+install `cuda-toolkit-12-8` from NVIDIA's repository next to the distro package.
 Tested with 32GB RAM and a 16-thread CPU; with less RAM the model files stay partly
 on disk and ingest is slower. Plan ~35GB free disk for the final files
 (trunk 19G + PLE 11G + packs/MTP ~1.3G + build); splitting the 32GB download
@@ -143,7 +174,12 @@ without it the engine warns and drafts over the full head, and decode drops
 back toward the 81.6 tok/s path. Download source for the Omko IQ4_XS build
 (trunk + PLE + vision encoder): https://huggingface.co/omko-ai/Qwen4-35B-A3B-llama_cpp-GGUF
 — our trunk/PLE/packs split comes from that build via the pack tools in the
-patched tree (`terminal/tools/qwen4_split_gguf.py`). "Any GGUF" will not match
+patched tree (`terminal/tools/qwen4_split_gguf.py`). Order matters: split
+the merged GGUF into the trunk first, then pack the trunk with
+`iq_pack.py --compat-bf16`. Packing the raw merged file fails (merged
+tensors error). The MTP sidecar (`mtp-Qwen4-35B-A3B-Q8_0.gguf`) comes from
+the Unsloth repo, converted with `qwen4_mtp_rt.py --experts iq4_nl`.
+"Any GGUF" will not match
 the profile/pack files.
 
 The example configs contain absolute paths from the test machine (15-16 per
@@ -166,6 +202,15 @@ python3 -m venv .venv
   --config ../sm_61-Strata-Special-Kernels/sm61/run/qwen4-35b-sm61.json \
   --port 8100
 ```
+
+With 32GB or more of RAM and several chats or an agent switching between
+conversations, raise the conversation cache in the config: the stock
+`--conversation-cache-mib 512 --conversation-cache-slots 2` holds only two
+parked conversations (~30 KB of state per token, ~200 MB for a 5K-token chat),
+so a third one evicts the oldest and every switch re-reads the whole history.
+`--conversation-cache-mib 8192 --conversation-cache-slots 16` took a 4-chat
+round robin from 6.8 s to 0.36 s per follow-up (see `sm61/docs/SPEED-NOTES.md`).
+Keep the stock values on 8-16GB machines.
 
 **5. Check it is alive (first load can take several minutes; poll until loaded):**
 
